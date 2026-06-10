@@ -1,0 +1,33 @@
+Antes de terminar, necesito que resumas los aprendizajes de esta conversación en un archivo Markdown estructurado. Este archivo va a ser procesado por mi sistema PKM personal para generar una nota en mi vault de Obsidian.
+
+INSTRUCCIONES:
+- El archivo debe ser un resumen de los conceptos que aprendí, NO una transcripción del chat.
+- Escribí en español, en primera persona donde corresponda.
+- Estructurá el contenido con encabezados ## para que sea fácil de procesar.
+- Incluí ejemplos concretos, comandos o código si los hubo en la conversación.
+- Si hay múltiples temas independientes, separalos con encabezados distintos.
+- No uses frontmatter YAML ni formato de nota de Obsidian — eso lo genera mi sistema.
+
+ESTRUCTURA SUGERIDA (adaptala según el contenido):
+
+# [Título que resume el tema principal]
+
+## Contexto
+[Por qué estaba explorando este tema / qué problema quería resolver]
+
+## Conceptos clave
+[Los conceptos principales que aprendí, con definiciones breves]
+
+## Cómo funciona / Detalles técnicos
+[Mecanismos, pasos, ejemplos. Bloques de código si aplica.]
+
+## Casos de uso / Cuándo aplicarlo
+[Situaciones donde esto es útil]
+
+## Consideraciones / Limitaciones
+[Trade-offs, cosas a tener en cuenta, qué no hace]
+
+## Dudas que quedaron / Para investigar
+[Preguntas que no quedaron del todo claras o que quiero profundizar]
+
+Generá solo el Markdown, sin texto introductorio ni explicaciones adicionales.

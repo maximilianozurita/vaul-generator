@@ -1,0 +1,1557 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Docs: vault_generator</title>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+    <style>
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-size: 15px;
+    line-height: 1.7;
+    color: #1a1a2e;
+    background: #f8f9fa;
+    padding: 2rem;
+}
+.container { max-width: 1200px; margin: 0 auto; background: white; padding: 3rem; border-radius: 12px; box-shadow: 0 2px 20px rgba(0,0,0,0.08); }
+h1 { font-size: 2rem; margin-bottom: 0.5rem; color: #0f3460; border-bottom: 3px solid #e94560; padding-bottom: 0.5rem; }
+h2 { font-size: 1.5rem; margin: 2rem 0 1rem; color: #16213e; border-bottom: 1px solid #e0e0e0; padding-bottom: 0.4rem; }
+h3 { font-size: 1.2rem; margin: 1.5rem 0 0.75rem; color: #0f3460; }
+h4 { font-size: 1rem; margin: 1.2rem 0 0.5rem; color: #333; }
+code { background: #f0f0f0; padding: 0.15em 0.4em; border-radius: 4px; font-family: 'JetBrains Mono', 'Fira Code', monospace; font-size: 0.88em; }
+pre { background: #1e1e2e; color: #cdd6f4; padding: 1.5rem; border-radius: 8px; overflow-x: auto; margin: 1rem 0; }
+pre code { background: none; color: inherit; padding: 0; font-size: 0.9em; }
+table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.9em; }
+th { background: #0f3460; color: white; padding: 0.6rem 0.8rem; text-align: left; }
+td { padding: 0.5rem 0.8rem; border-bottom: 1px solid #e0e0e0; }
+tr:nth-child(even) { background: #f8f9fa; }
+blockquote { border-left: 4px solid #e94560; margin: 1rem 0; padding: 0.5rem 1rem; background: #fff5f5; color: #555; font-style: italic; }
+hr { border: none; border-top: 1px solid #e0e0e0; margin: 2rem 0; }
+details { border: 1px solid #e0e0e0; border-radius: 6px; padding: 0.5rem 1rem; margin: 0.5rem 0; }
+summary { cursor: pointer; font-weight: 600; color: #555; }
+.mermaid { background: #fafafa; border: 1px solid #e0e0e0; border-radius: 8px; padding: 1.5rem; margin: 1rem 0; overflow-x: auto; text-align: center; }
+li { margin-left: 1.5rem; margin-bottom: 0.25rem; }
+p { margin: 0.5rem 0; }
+br { display: block; margin: 0.3rem 0; content: ""; }
+strong { color: #0f3460; }
+@media (prefers-color-scheme: dark) {
+    body { color: #e0e0e0; background: #121212; }
+    .container { background: #1e1e2e; box-shadow: 0 2px 20px rgba(0,0,0,0.4); }
+    h1 { color: #cdd6f4; }
+    h2 { color: #cdd6f4; border-bottom-color: #333; }
+    h3 { color: #89b4fa; }
+    code { background: #2a2a3e; color: #f0f0f0; }
+    th { background: #0f3460; }
+    td { border-color: #333; }
+    tr:nth-child(even) { background: #252535; }
+    blockquote { background: #2a1a1e; border-color: #e94560; }
+    hr { border-color: #333; }
+    details { border-color: #333; }
+    .mermaid { background: #252535; border-color: #333; }
+    strong { color: #89b4fa; }
+}
+
+    </style>
+</head>
+<body>
+    <div class="container">
+<h1 id="documentación-vault_generator">Documentación: vault_generator</h1>
+<blockquote>Generado automáticamente el 2026-05-16 desde el código fuente.</blockquote>
+<br>
+<h2 id="índice">Índice</h2>
+<br>
+<li>[Arquitectura General](#arquitectura-general)</li>
+<li>[Grafo de Dependencias](#grafo-de-dependencias)</li>
+<li>[API Routes](#api-routes)</li>
+<li>[Esquema de Base de Datos](#esquema-de-base-de-datos)</li>
+<li>[Flujos de Datos](#flujos-de-datos)</li>
+<li>[Deep Dive por Módulo](#deep-dive-por-módulo)</li>
+<br>
+<hr>
+<br>
+<h2 id="arquitectura-general">Arquitectura General</h2>
+<br>
+<p><div class="mermaid"></p>
+<p>graph TD</p>
+<p>    Bot[🤖 Telegram Bot]</p>
+<p>    CLI[💻 CLI / Scripts]</p>
+<p>    API[⚡ FastAPI Server]</p>
+<p>    LLM[🧠 LLM / Gemini / OpenRouter]</p>
+<p>    RAG[🔍 RAG Service]</p>
+<p>    ChromaDB[(ChromaDB)]</p>
+<p>    SQLite[(SQLite)]</p>
+<p>    Vault[📁 Obsidian Vault]</p>
+<br>
+<p>    Bot --&gt;|HTTP POST| API</p>
+<p>    CLI --&gt;|HTTP / directo| API</p>
+<p>    API --&gt; LLM</p>
+<p>    API --&gt; RAG</p>
+<p>    RAG --&gt; ChromaDB</p>
+<p>    API --&gt; SQLite</p>
+<p>    API --&gt; Vault</p>
+<p>    LLM --&gt;|respuesta| API</p>
+<p></div></p>
+<br>
+<hr>
+<br>
+<h2 id="grafo-de-dependencias">Grafo de Dependencias</h2>
+<br>
+<p>Cada flecha <code>A → B</code> significa que el módulo <code>A</code> importa desde <code>B</code>.</p>
+<br>
+<p><div class="mermaid"></p>
+<p>graph LR</p>
+<p>    subgraph root</p>
+<p>        api[api]</p>
+<p>        core[core]</p>
+<p>    end</p>
+<p>    subgraph api</p>
+<p>        api_routers[routers]</p>
+<p>        api_routers_answer[answer]</p>
+<p>        api_routers_classify[classify]</p>
+<p>        api_routers_generate_chunks[generate_chunks]</p>
+<p>        api_routers_generate_embeddings[generate_embeddings]</p>
+<p>        api_routers_generate_md[generate_md]</p>
+<p>        api_routers_import_run[import_run]</p>
+<p>        api_routers_inbox[inbox]</p>
+<p>        api_routers_ingest_url[ingest_url]</p>
+<p>        api_routers_libros[libros]</p>
+<p>        api_routers_media[media]</p>
+<p>        api_routers_projects[projects]</p>
+<p>        api_routers_prompts[prompts]</p>
+<p>        api_routers_query[query]</p>
+<p>        api_routers_review[review]</p>
+<p>        api_routers_search[search]</p>
+<p>        api_routers_todos[todos]</p>
+<p>        api_server[server]</p>
+<p>    end</p>
+<p>    subgraph core</p>
+<p>        core_chunker[chunker]</p>
+<p>        core_classify[classify]</p>
+<p>        core_config[config]</p>
+<p>        core_db[db]</p>
+<p>        core_embeddings[embeddings]</p>
+<p>        core_frontmatter[frontmatter]</p>
+<p>        core_libros[libros]</p>
+<p>        core_llm[llm]</p>
+<p>        core_logger[logger]</p>
+<p>        core_md_generator[md_generator]</p>
+<p>        core_media[media]</p>
+<p>        core_rag[rag]</p>
+<p>        core_todo[todo]</p>
+<p>        core_url_loader[url_loader]</p>
+<p>    end</p>
+<p>    subgraph scripts</p>
+<p>        scripts_approve_note[approve_note]</p>
+<p>        scripts_import_drop[import_drop]</p>
+<p>        scripts_import_tasks[import_tasks]</p>
+<p>        scripts_process_unprocessed[process_unprocessed]</p>
+<p>        scripts_search[search]</p>
+<p>        scripts_telegram_bot[telegram_bot]</p>
+<p>        scripts_vault_sync[vault_sync]</p>
+<p>    end</p>
+<br>
+<p>    api_routers_answer --&gt; core_rag</p>
+<p>    api_routers_classify --&gt; core_classify</p>
+<p>    api_routers_generate_chunks --&gt; core_chunker</p>
+<p>    api_routers_generate_chunks --&gt; core_config</p>
+<p>    api_routers_generate_embeddings --&gt; core_embeddings</p>
+<p>    api_routers_generate_md --&gt; core_classify</p>
+<p>    api_routers_generate_md --&gt; core_md_generator</p>
+<p>    api_routers_import_run --&gt; core_classify</p>
+<p>    api_routers_import_run --&gt; core_config</p>
+<p>    api_routers_import_run --&gt; core_db</p>
+<p>    api_routers_import_run --&gt; core_logger</p>
+<p>    api_routers_import_run --&gt; core_md_generator</p>
+<p>    api_routers_inbox --&gt; core_db</p>
+<p>    api_routers_ingest_url --&gt; core_classify</p>
+<p>    api_routers_ingest_url --&gt; core_db</p>
+<p>    api_routers_ingest_url --&gt; core_logger</p>
+<p>    api_routers_ingest_url --&gt; core_md_generator</p>
+<p>    api_routers_ingest_url --&gt; core_url_loader</p>
+<p>    api_routers_libros --&gt; core_libros</p>
+<p>    api_routers_libros --&gt; core_logger</p>
+<p>    api_routers_media --&gt; core_logger</p>
+<p>    api_routers_media --&gt; core_media</p>
+<p>    api_routers_projects --&gt; core_config</p>
+<p>    api_routers_projects --&gt; core_db</p>
+<p>    api_routers_projects --&gt; core_frontmatter</p>
+<p>    api_routers_query --&gt; core_rag</p>
+<p>    api_routers_review --&gt; core_config</p>
+<p>    api_routers_review --&gt; core_db</p>
+<p>    api_routers_review --&gt; core_logger</p>
+<p>    api_routers_search --&gt; core_rag</p>
+<p>    api_routers_todos --&gt; core_logger</p>
+<p>    api_routers_todos --&gt; core_todo</p>
+<p>    api_server --&gt; api_routers</p>
+<p>    api_server --&gt; core_config</p>
+<p>    api_server --&gt; core_db</p>
+<p>    api_server --&gt; core_embeddings</p>
+<p>    api_server --&gt; core_logger</p>
+<p>    core_classify --&gt; core_llm</p>
+<p>    core_classify --&gt; core_logger</p>
+<p>    core_embeddings --&gt; core</p>
+<p>    core_embeddings --&gt; core_config</p>
+<p>    core_embeddings --&gt; core_logger</p>
+<p>    core_libros --&gt; core_config</p>
+<p>    core_llm --&gt; core_config</p>
+<p>    core_md_generator --&gt; core_classify</p>
+<p>    core_md_generator --&gt; core_config</p>
+<p>    core_md_generator --&gt; core_db</p>
+<p>    core_md_generator --&gt; core_frontmatter</p>
+<p>    core_md_generator --&gt; core_llm</p>
+<p>    core_md_generator --&gt; core_logger</p>
+<p>    core_md_generator --&gt; core_rag</p>
+<p>    core_media --&gt; core_config</p>
+<p>    core_rag --&gt; core_embeddings</p>
+<p>    core_rag --&gt; core_llm</p>
+<p>    core_rag --&gt; core_logger</p>
+<p>    core_todo --&gt; core_config</p>
+<p>    scripts_approve_note --&gt; core_config</p>
+<p>    scripts_approve_note --&gt; core_db</p>
+<p>    scripts_import_drop --&gt; core_classify</p>
+<p>    scripts_import_drop --&gt; core_config</p>
+<p>    scripts_import_drop --&gt; core_db</p>
+<p>    scripts_import_drop --&gt; core_logger</p>
+<p>    scripts_import_drop --&gt; core_md_generator</p>
+<p>    scripts_import_tasks --&gt; core_chunker</p>
+<p>    scripts_import_tasks --&gt; core_config</p>
+<p>    scripts_import_tasks --&gt; core_db</p>
+<p>    scripts_import_tasks --&gt; core_embeddings</p>
+<p>    scripts_import_tasks --&gt; core_llm</p>
+<p>    scripts_process_unprocessed --&gt; core_config</p>
+<p>    scripts_process_unprocessed --&gt; core_logger</p>
+<p>    scripts_telegram_bot --&gt; core_config</p>
+<p>    scripts_telegram_bot --&gt; core_logger</p>
+<p>    scripts_vault_sync --&gt; core_chunker</p>
+<p>    scripts_vault_sync --&gt; core_config</p>
+<p>    scripts_vault_sync --&gt; core_db</p>
+<p>    scripts_vault_sync --&gt; core_embeddings</p>
+<p></div></p>
+<br>
+<hr>
+<br>
+<h2 id="api-routes">API Routes</h2>
+<br>
+<table><thead>
+<tr><th>Método</th><th>Ruta</th><th>Función</th><th>Módulo</th><th>Descripción</th></tr>
+</thead><tbody>
+<tr><td>`POST`</td><td>`/answer`</td><td>`answer`</td><td>`api.routers.answer`</td><td>—</td></tr>
+<tr><td>`POST`</td><td>`/classify`</td><td>`classify`</td><td>`api.routers.classify`</td><td>—</td></tr>
+<tr><td>`POST`</td><td>`/generate-chunks`</td><td>`generate_chunks`</td><td>`api.routers.generate_chunks`</td><td>—</td></tr>
+<tr><td>`POST`</td><td>`/generate-embeddings`</td><td>`generate_embeddings`</td><td>`api.routers.generate_embeddings`</td><td>—</td></tr>
+<tr><td>`POST`</td><td>`/generate-md`</td><td>`generate_md`</td><td>`api.routers.generate_md`</td><td>—</td></tr>
+<tr><td>`POST`</td><td>`/import/run`</td><td>`run_import`</td><td>`api.routers.import_run`</td><td>—</td></tr>
+<tr><td>`POST`</td><td>`/inbox`</td><td>`create_inbox`</td><td>`api.routers.inbox`</td><td>—</td></tr>
+<tr><td>`GET`</td><td>`/inbox/unprocessed`</td><td>`get_unprocessed`</td><td>`api.routers.inbox`</td><td>—</td></tr>
+<tr><td>`POST`</td><td>`/inbox/{inbox_id}/mark-error`</td><td>`mark_error`</td><td>`api.routers.inbox`</td><td>—</td></tr>
+<tr><td>`POST`</td><td>`/inbox/{inbox_id}/mark-processed`</td><td>`mark_processed`</td><td>`api.routers.inbox`</td><td>—</td></tr>
+<tr><td>`POST`</td><td>`/ingest-url`</td><td>`ingest_url`</td><td>`api.routers.ingest_url`</td><td>—</td></tr>
+<tr><td>`GET`</td><td>`/libros`</td><td>`list_libros`</td><td>`api.routers.libros`</td><td>—</td></tr>
+<tr><td>`POST`</td><td>`/libros`</td><td>`add_libro`</td><td>`api.routers.libros`</td><td>—</td></tr>
+<tr><td>`POST`</td><td>`/libros/done`</td><td>`mark_done`</td><td>`api.routers.libros`</td><td>—</td></tr>
+<tr><td>`GET`</td><td>`/media`</td><td>`list_media`</td><td>`api.routers.media`</td><td>—</td></tr>
+<tr><td>`POST`</td><td>`/media`</td><td>`add_media`</td><td>`api.routers.media`</td><td>—</td></tr>
+<tr><td>`POST`</td><td>`/media/done`</td><td>`mark_done`</td><td>`api.routers.media`</td><td>—</td></tr>
+<tr><td>`GET`</td><td>`/notes/pending-embedding`</td><td>`get_pending_embedding`</td><td>`api.routers.inbox`</td><td>—</td></tr>
+<tr><td>`POST`</td><td>`/notes/{note_id}/mark-embedded`</td><td>`mark_embedded`</td><td>`api.routers.inbox`</td><td>—</td></tr>
+<tr><td>`POST`</td><td>`/notes/{note_id}/set-vault-path`</td><td>`set_vault_path`</td><td>`api.routers.inbox`</td><td>Called by approve_note.py after moving a file from /review to vault.</td></tr>
+<tr><td>`GET`</td><td>`/pending-actions`</td><td>`list_projects`</td><td>`api.routers.projects`</td><td>Return all proyecto notes from vault and review folders.</td></tr>
+<tr><td>`POST`</td><td>`/pending-actions`</td><td>`save_pending_action`</td><td>`api.routers.projects`</td><td>—</td></tr>
+<tr><td>`GET`</td><td>`/pending-actions/tasks`</td><td>`get_pending_tasks`</td><td>`api.routers.projects`</td><td>—</td></tr>
+<tr><td>`POST`</td><td>`/pending-actions/tasks/add`</td><td>`add_task`</td><td>`api.routers.projects`</td><td>—</td></tr>
+<tr><td>`DELETE`</td><td>`/pending-actions/{chat_id}`</td><td>`delete_pending_action`</td><td>`api.routers.projects`</td><td>—</td></tr>
+<tr><td>`GET`</td><td>`/pending-actions/{chat_id}`</td><td>`get_pending_action`</td><td>`api.routers.projects`</td><td>—</td></tr>
+<tr><td>`GET`</td><td>`/prompt/{name}`</td><td>`get_prompt`</td><td>`api.routers.prompts`</td><td>—</td></tr>
+<tr><td>`POST`</td><td>`/query`</td><td>`query`</td><td>`api.routers.query`</td><td>—</td></tr>
+<tr><td>`POST`</td><td>`/review/approve`</td><td>`approve_note`</td><td>`api.routers.review`</td><td>—</td></tr>
+<tr><td>`GET`</td><td>`/review/pending`</td><td>`get_pending_review`</td><td>`api.routers.review`</td><td>—</td></tr>
+<tr><td>`POST`</td><td>`/search`</td><td>`search`</td><td>`api.routers.search`</td><td>—</td></tr>
+<tr><td>`GET`</td><td>`/todo`</td><td>`list_todos`</td><td>`api.routers.todos`</td><td>—</td></tr>
+<tr><td>`POST`</td><td>`/todo`</td><td>`add_todo`</td><td>`api.routers.todos`</td><td>—</td></tr>
+<tr><td>`POST`</td><td>`/todo/done`</td><td>`mark_done`</td><td>`api.routers.todos`</td><td>—</td></tr>
+</tbody></table>
+<br>
+<hr>
+<br>
+<h2 id="esquema-de-base-de-datos">Esquema de Base de Datos</h2>
+<br>
+<p><div class="mermaid"></p>
+<p>erDiagram</p>
+<p>    inbox {</p>
+<p>        INTEGER id PK</p>
+<p>        TEXT content</p>
+<p>        TEXT source</p>
+<p>        DATETIME timestamp</p>
+<p>        INTEGER processed</p>
+<p>        TEXT processing_error</p>
+<p>        TEXT metadata_json</p>
+<p>    }</p>
+<p>    notes {</p>
+<p>        INTEGER id PK</p>
+<p>        INTEGER inbox_id FK</p>
+<p>        TEXT tipo</p>
+<p>        TEXT nombre</p>
+<p>        TEXT review_path</p>
+<p>        TEXT vault_path</p>
+<p>        DATETIME created_at</p>
+<p>        TEXT metadata_json</p>
+<p>        DATETIME embedded_at</p>
+<p>    }</p>
+<p>    chunks {</p>
+<p>        TEXT id PK</p>
+<p>        INTEGER note_id FK</p>
+<p>        TEXT vault_file</p>
+<p>        TEXT tipo</p>
+<p>        TEXT concepto</p>
+<p>        TEXT seccion</p>
+<p>        TEXT texto</p>
+<p>        TEXT relaciones</p>
+<p>        TEXT tags</p>
+<p>        TEXT metadata_json</p>
+<p>        DATETIME embedded_at</p>
+<p>    }</p>
+<p>    pending_actions {</p>
+<p>        TEXT chat_id PK</p>
+<p>        TEXT action_type</p>
+<p>        TEXT payload_json</p>
+<p>        DATETIME created_at</p>
+<p>    }</p>
+<p>    processing_log {</p>
+<p>        INTEGER id PK</p>
+<p>        INTEGER inbox_id FK</p>
+<p>        TEXT stage</p>
+<p>        TEXT status</p>
+<p>        TEXT message</p>
+<p>        INTEGER duration_ms</p>
+<p>        DATETIME created_at</p>
+<p>    }</p>
+<br>
+<p>    notes }o--|| inbox : &quot;inbox_id&quot;</p>
+<p>    chunks }o--|| notes : &quot;note_id&quot;</p>
+<p>    processing_log }o--|| inbox : &quot;inbox_id&quot;</p>
+<p></div></p>
+<br>
+<h3 id="inbox">`inbox`</h3>
+<br>
+<table><thead>
+<tr><th>Columna</th><th>Tipo</th><th>Constraints</th></tr>
+</thead><tbody>
+<tr><td>`id`</td><td>`INTEGER`</td><td>PRIMARY KEY</td></tr>
+<tr><td>`content`</td><td>`TEXT`</td><td>NOT NULL</td></tr>
+<tr><td>`source`</td><td>`TEXT`</td><td>NOT NULL</td></tr>
+<tr><td>`timestamp`</td><td>`DATETIME`</td><td>NOT NULL</td></tr>
+<tr><td>`processed`</td><td>`INTEGER`</td><td>NOT NULL</td></tr>
+<tr><td>`processing_error`</td><td>`TEXT`</td><td>—</td></tr>
+<tr><td>`metadata_json`</td><td>`TEXT`</td><td>NOT NULL</td></tr>
+</tbody></table>
+<br>
+<h3 id="notes">`notes`</h3>
+<br>
+<table><thead>
+<tr><th>Columna</th><th>Tipo</th><th>Constraints</th></tr>
+</thead><tbody>
+<tr><td>`id`</td><td>`INTEGER`</td><td>PRIMARY KEY</td></tr>
+<tr><td>`inbox_id`</td><td>`INTEGER`</td><td>FK → `inbox.id`, NOT NULL</td></tr>
+<tr><td>`tipo`</td><td>`TEXT`</td><td>NOT NULL</td></tr>
+<tr><td>`nombre`</td><td>`TEXT`</td><td>NOT NULL</td></tr>
+<tr><td>`review_path`</td><td>`TEXT`</td><td>NOT NULL</td></tr>
+<tr><td>`vault_path`</td><td>`TEXT`</td><td>—</td></tr>
+<tr><td>`created_at`</td><td>`DATETIME`</td><td>NOT NULL</td></tr>
+<tr><td>`metadata_json`</td><td>`TEXT`</td><td>NOT NULL</td></tr>
+<tr><td>`embedded_at`</td><td>`DATETIME`</td><td>—</td></tr>
+</tbody></table>
+<br>
+<h3 id="chunks">`chunks`</h3>
+<br>
+<table><thead>
+<tr><th>Columna</th><th>Tipo</th><th>Constraints</th></tr>
+</thead><tbody>
+<tr><td>`id`</td><td>`TEXT`</td><td>PRIMARY KEY</td></tr>
+<tr><td>`note_id`</td><td>`INTEGER`</td><td>FK → `notes.id`, NOT NULL</td></tr>
+<tr><td>`vault_file`</td><td>`TEXT`</td><td>NOT NULL</td></tr>
+<tr><td>`tipo`</td><td>`TEXT`</td><td>NOT NULL</td></tr>
+<tr><td>`concepto`</td><td>`TEXT`</td><td>NOT NULL</td></tr>
+<tr><td>`seccion`</td><td>`TEXT`</td><td>NOT NULL</td></tr>
+<tr><td>`texto`</td><td>`TEXT`</td><td>NOT NULL</td></tr>
+<tr><td>`relaciones`</td><td>`TEXT`</td><td>NOT NULL</td></tr>
+<tr><td>`tags`</td><td>`TEXT`</td><td>NOT NULL</td></tr>
+<tr><td>`metadata_json`</td><td>`TEXT`</td><td>NOT NULL</td></tr>
+<tr><td>`embedded_at`</td><td>`DATETIME`</td><td>—</td></tr>
+</tbody></table>
+<br>
+<h3 id="pending_actions">`pending_actions`</h3>
+<br>
+<table><thead>
+<tr><th>Columna</th><th>Tipo</th><th>Constraints</th></tr>
+</thead><tbody>
+<tr><td>`chat_id`</td><td>`TEXT`</td><td>PRIMARY KEY</td></tr>
+<tr><td>`action_type`</td><td>`TEXT`</td><td>NOT NULL</td></tr>
+<tr><td>`payload_json`</td><td>`TEXT`</td><td>NOT NULL</td></tr>
+<tr><td>`created_at`</td><td>`DATETIME`</td><td>NOT NULL</td></tr>
+</tbody></table>
+<br>
+<h3 id="processing_log">`processing_log`</h3>
+<br>
+<table><thead>
+<tr><th>Columna</th><th>Tipo</th><th>Constraints</th></tr>
+</thead><tbody>
+<tr><td>`id`</td><td>`INTEGER`</td><td>PRIMARY KEY</td></tr>
+<tr><td>`inbox_id`</td><td>`INTEGER`</td><td>FK → `inbox.id`</td></tr>
+<tr><td>`stage`</td><td>`TEXT`</td><td>NOT NULL</td></tr>
+<tr><td>`status`</td><td>`TEXT`</td><td>NOT NULL</td></tr>
+<tr><td>`message`</td><td>`TEXT`</td><td>—</td></tr>
+<tr><td>`duration_ms`</td><td>`INTEGER`</td><td>—</td></tr>
+<tr><td>`created_at`</td><td>`DATETIME`</td><td>NOT NULL</td></tr>
+</tbody></table>
+<br>
+<hr>
+<br>
+<h2 id="flujos-de-datos">Flujos de Datos</h2>
+<br>
+<h3 id="flujo-1-ingesta-y-clasificación-de-mensaje">Flujo 1: Ingesta y clasificación de mensaje</h3>
+<br>
+<p><div class="mermaid"></p>
+<p>sequenceDiagram</p>
+<p>    participant U as Usuario/Bot</p>
+<p>    participant API as FastAPI</p>
+<p>    participant CL as ClassifyService</p>
+<p>    participant MD as MDGeneratorService</p>
+<p>    participant RAG as RAGService</p>
+<p>    participant DB as SQLite</p>
+<p>    participant V as Vault/_review</p>
+<br>
+<p>    U-&gt;&gt;API: POST /inbox {content}</p>
+<p>    API-&gt;&gt;DB: insert_inbox()</p>
+<p>    U-&gt;&gt;API: POST /classify {text}</p>
+<p>    API-&gt;&gt;CL: classify(text)</p>
+<p>    CL--&gt;&gt;API: ClassifyResult {tipo, nombre, tags...}</p>
+<p>    U-&gt;&gt;API: POST /generate-md {ClassifyResult}</p>
+<p>    API-&gt;&gt;RAG: search() — chequeo duplicados</p>
+<p>    RAG--&gt;&gt;API: similar_notes</p>
+<p>    API-&gt;&gt;MD: generate(ClassifyResult)</p>
+<p>    MD-&gt;&gt;DB: insert_note()</p>
+<p>    MD-&gt;&gt;V: escribe .md en _review/</p>
+<p>    MD--&gt;&gt;API: {action: created|appended|exists}</p>
+<p></div></p>
+<br>
+<h3 id="flujo-2-aprobación-y-embedding">Flujo 2: Aprobación y embedding</h3>
+<br>
+<p><div class="mermaid"></p>
+<p>sequenceDiagram</p>
+<p>    participant U as Usuario/Bot</p>
+<p>    participant API as FastAPI</p>
+<p>    participant CH as ChunkerService</p>
+<p>    participant EM as EmbeddingsService</p>
+<p>    participant DB as SQLite</p>
+<p>    participant CR as ChromaDB</p>
+<br>
+<p>    U-&gt;&gt;API: POST /review/approve {nombre}</p>
+<p>    API-&gt;&gt;DB: set_note_vault_path()</p>
+<p>    Note over API: mueve archivo _review → vault</p>
+<p>    API-&gt;&gt;API: POST /generate-chunks</p>
+<p>    API-&gt;&gt;CH: chunk_file(path)</p>
+<p>    CH--&gt;&gt;API: list[Chunk]</p>
+<p>    API-&gt;&gt;API: POST /generate-embeddings</p>
+<p>    API-&gt;&gt;EM: embed_chunks(chunks, note_id)</p>
+<p>    EM-&gt;&gt;CR: delete existing + upsert chunks</p>
+<p>    EM-&gt;&gt;DB: insert_chunk() × N</p>
+<p>    EM--&gt;&gt;API: {count: N}</p>
+<p></div></p>
+<br>
+<h3 id="flujo-3-búsqueda-rag">Flujo 3: Búsqueda RAG</h3>
+<br>
+<p><div class="mermaid"></p>
+<p>sequenceDiagram</p>
+<p>    participant U as Usuario</p>
+<p>    participant API as FastAPI</p>
+<p>    participant RAG as RAGService</p>
+<p>    participant CR as ChromaDB</p>
+<p>    participant LLM as LLM</p>
+<br>
+<p>    U-&gt;&gt;API: POST /query {query}</p>
+<p>    API-&gt;&gt;RAG: search(query, top_k=5)</p>
+<p>    RAG-&gt;&gt;CR: similarity_search_with_score()</p>
+<p>    CR--&gt;&gt;RAG: chunks + scores</p>
+<p>    RAG-&gt;&gt;LLM: answer(query, chunks)</p>
+<p>    LLM--&gt;&gt;RAG: respuesta con citas</p>
+<p>    RAG--&gt;&gt;API: {answer, sources}</p>
+<p>    API--&gt;&gt;U: respuesta formateada</p>
+<p></div></p>
+<br>
+<hr>
+<br>
+<h2 id="deep-dive-por-módulo">Deep Dive por Módulo</h2>
+<br>
+<p><em>41 módulos analizados.</em></p>
+<br>
+<h3 id="api__init__py">`api/__init__.py`</h3>
+<br>
+<p><em>Módulo sin clases ni funciones (configuración, constantes, o imports).</em></p>
+<br>
+<br>
+<h3 id="apirouters__init__py">`api/routers/__init__.py`</h3>
+<br>
+<p><em>Módulo sin clases ni funciones (configuración, constantes, o imports).</em></p>
+<br>
+<br>
+<h3 id="apiroutersanswerpy">`api/routers/answer.py`</h3>
+<br>
+<blockquote>api/routers/answer.py — POST /answer</blockquote>
+<br>
+<p><strong>Importa de:</strong> <code>core.rag</code></p>
+<br>
+<p><strong>Dependencias externas:</strong> <code>fastapi</code>, <code>pydantic</code></p>
+<br>
+<h4 id="clases">Clases</h4>
+<br>
+<h4 id="answerrequestbasemodel">`AnswerRequest(BaseModel)`</h4>
+<br>
+<h4 id="answerresponsebasemodel">`AnswerResponse(BaseModel)`</h4>
+<br>
+<h4 id="funciones">Funciones</h4>
+<br>
+<table><thead>
+<tr><th>Función</th><th>Argumentos</th><th>Retorna</th><th>Descripción</th></tr>
+</thead><tbody>
+<tr><td>`answer`</td><td>`req: AnswerRequest`</td><td>`AnswerResponse`</td><td>—</td></tr>
+</tbody></table>
+<br>
+<br>
+<h3 id="apiroutersclassifypy">`api/routers/classify.py`</h3>
+<br>
+<blockquote>api/routers/classify.py — POST /classify</blockquote>
+<br>
+<p><strong>Importa de:</strong> <code>core.classify</code></p>
+<br>
+<p><strong>Dependencias externas:</strong> <code>fastapi</code>, <code>pydantic</code></p>
+<br>
+<h4 id="clases">Clases</h4>
+<br>
+<h4 id="classifyrequestbasemodel">`ClassifyRequest(BaseModel)`</h4>
+<br>
+<h4 id="classifyresponsebasemodel">`ClassifyResponse(BaseModel)`</h4>
+<br>
+<h4 id="funciones">Funciones</h4>
+<br>
+<table><thead>
+<tr><th>Función</th><th>Argumentos</th><th>Retorna</th><th>Descripción</th></tr>
+</thead><tbody>
+<tr><td>`classify`</td><td>`req: ClassifyRequest`</td><td>`ClassifyResponse`</td><td>—</td></tr>
+</tbody></table>
+<br>
+<br>
+<h3 id="apiroutersgenerate_chunkspy">`api/routers/generate_chunks.py`</h3>
+<br>
+<blockquote>api/routers/generate_chunks.py — POST /generate-chunks</blockquote>
+<br>
+<p><strong>Importa de:</strong> <code>core.chunker</code>, <code>core.config</code></p>
+<br>
+<p><strong>Dependencias externas:</strong> <code>fastapi</code>, <code>pydantic</code></p>
+<br>
+<p><strong>Constantes:</strong> <code>VAULT_PATH</code></p>
+<br>
+<h4 id="clases">Clases</h4>
+<br>
+<h4 id="generatechunksrequestbasemodel">`GenerateChunksRequest(BaseModel)`</h4>
+<br>
+<h4 id="generatechunksresponsebasemodel">`GenerateChunksResponse(BaseModel)`</h4>
+<br>
+<h4 id="funciones">Funciones</h4>
+<br>
+<table><thead>
+<tr><th>Función</th><th>Argumentos</th><th>Retorna</th><th>Descripción</th></tr>
+</thead><tbody>
+<tr><td>`generate_chunks`</td><td>`req: GenerateChunksRequest`</td><td>`GenerateChunksResponse`</td><td>—</td></tr>
+</tbody></table>
+<br>
+<br>
+<h3 id="apiroutersgenerate_embeddingspy">`api/routers/generate_embeddings.py`</h3>
+<br>
+<blockquote>api/routers/generate_embeddings.py — POST /generate-embeddings</blockquote>
+<br>
+<p><strong>Importa de:</strong> <code>core.embeddings</code></p>
+<br>
+<p><strong>Dependencias externas:</strong> <code>fastapi</code>, <code>pydantic</code></p>
+<br>
+<h4 id="clases">Clases</h4>
+<br>
+<h4 id="generateembeddingsrequestbasemodel">`GenerateEmbeddingsRequest(BaseModel)`</h4>
+<br>
+<h4 id="generateembeddingsresponsebasemodel">`GenerateEmbeddingsResponse(BaseModel)`</h4>
+<br>
+<h4 id="funciones">Funciones</h4>
+<br>
+<table><thead>
+<tr><th>Función</th><th>Argumentos</th><th>Retorna</th><th>Descripción</th></tr>
+</thead><tbody>
+<tr><td>`generate_embeddings`</td><td>`req: GenerateEmbeddingsRequest`</td><td>`GenerateEmbeddingsResponse`</td><td>—</td></tr>
+</tbody></table>
+<br>
+<br>
+<h3 id="apiroutersgenerate_mdpy">`api/routers/generate_md.py`</h3>
+<br>
+<blockquote>api/routers/generate_md.py — POST /generate-md</blockquote>
+<br>
+<p><strong>Importa de:</strong> <code>core.classify</code>, <code>core.md_generator</code></p>
+<br>
+<p><strong>Dependencias externas:</strong> <code>fastapi</code>, <code>pathlib</code>, <code>pydantic</code></p>
+<br>
+<h4 id="clases">Clases</h4>
+<br>
+<h4 id="generatemdrequestbasemodel">`GenerateMdRequest(BaseModel)`</h4>
+<br>
+<h4 id="generatemdresponsebasemodel">`GenerateMdResponse(BaseModel)`</h4>
+<br>
+<h4 id="funciones">Funciones</h4>
+<br>
+<table><thead>
+<tr><th>Función</th><th>Argumentos</th><th>Retorna</th><th>Descripción</th></tr>
+</thead><tbody>
+<tr><td>`generate_md`</td><td>`req: GenerateMdRequest`</td><td>`GenerateMdResponse`</td><td>—</td></tr>
+</tbody></table>
+<br>
+<br>
+<h3 id="apiroutersimport_runpy">`api/routers/import_run.py`</h3>
+<br>
+<blockquote>api/routers/import_run.py — POST /import/run</blockquote>
+<br>
+<p><strong>Importa de:</strong> <code>core.classify</code>, <code>core.config</code>, <code>core.db</code>, <code>core.logger</code>, <code>core.md_generator</code></p>
+<br>
+<p><strong>Dependencias externas:</strong> <code>datetime</code>, <code>fastapi</code>, <code>pathlib</code>, <code>pydantic</code>, <code>shutil</code></p>
+<br>
+<p><strong>Constantes:</strong> <code>IMPORT_DIR</code>, <code>DONE_DIR</code></p>
+<br>
+<h4 id="clases">Clases</h4>
+<br>
+<h4 id="importresultbasemodel">`ImportResult(BaseModel)`</h4>
+<br>
+<h4 id="importrunresponsebasemodel">`ImportRunResponse(BaseModel)`</h4>
+<br>
+<h4 id="funciones">Funciones</h4>
+<br>
+<table><thead>
+<tr><th>Función</th><th>Argumentos</th><th>Retorna</th><th>Descripción</th></tr>
+</thead><tbody>
+<tr><td>`run_import`</td><td>—</td><td>`ImportRunResponse`</td><td>—</td></tr>
+</tbody></table>
+<br>
+<br>
+<h3 id="apiroutersinboxpy">`api/routers/inbox.py`</h3>
+<br>
+<blockquote>api/routers/inbox.py — Inbox and notes management endpoints.</blockquote>
+<br>
+<p><strong>Importa de:</strong> <code>core.db</code></p>
+<br>
+<p><strong>Dependencias externas:</strong> <code>fastapi</code>, <code>json</code>, <code>pydantic</code></p>
+<br>
+<h4 id="clases">Clases</h4>
+<br>
+<h4 id="inboxcreaterequestbasemodel">`InboxCreateRequest(BaseModel)`</h4>
+<br>
+<h4 id="inboxcreateresponsebasemodel">`InboxCreateResponse(BaseModel)`</h4>
+<br>
+<h4 id="funciones">Funciones</h4>
+<br>
+<table><thead>
+<tr><th>Función</th><th>Argumentos</th><th>Retorna</th><th>Descripción</th></tr>
+</thead><tbody>
+<tr><td>`create_inbox`</td><td>`req: InboxCreateRequest`</td><td>`InboxCreateResponse`</td><td>—</td></tr>
+<tr><td>`get_unprocessed`</td><td>`limit: int` = `20`</td><td>`dict`</td><td>—</td></tr>
+<tr><td>`mark_processed`</td><td>`inbox_id: int` = `Path(...)`</td><td>`dict`</td><td>—</td></tr>
+<tr><td>`mark_error`</td><td>`inbox_id: int` = `Path(...)`, `detail: str` = `''`</td><td>`dict`</td><td>—</td></tr>
+<tr><td>`get_pending_embedding`</td><td>—</td><td>`dict`</td><td>—</td></tr>
+<tr><td>`mark_embedded`</td><td>`note_id: int` = `Path(...)`</td><td>`dict`</td><td>—</td></tr>
+<tr><td>`set_vault_path`</td><td>`note_id: int` = `Path(...)`, `vault_path: str` = `''`</td><td>`dict`</td><td>Called by approve_note.py after moving a file from /review to vault.</td></tr>
+</tbody></table>
+<br>
+<br>
+<h3 id="apiroutersingest_urlpy">`api/routers/ingest_url.py`</h3>
+<br>
+<blockquote>api/routers/ingest_url.py — POST /ingest-url</blockquote>
+<br>
+<p><strong>Importa de:</strong> <code>core.classify</code>, <code>core.db</code>, <code>core.logger</code>, <code>core.md_generator</code>, <code>core.url_loader</code></p>
+<br>
+<p><strong>Dependencias externas:</strong> <code>fastapi</code>, <code>pydantic</code></p>
+<br>
+<h4 id="clases">Clases</h4>
+<br>
+<h4 id="ingesturlrequestbasemodel">`IngestURLRequest(BaseModel)`</h4>
+<br>
+<h4 id="ingesturlresponsebasemodel">`IngestURLResponse(BaseModel)`</h4>
+<br>
+<h4 id="funciones">Funciones</h4>
+<br>
+<table><thead>
+<tr><th>Función</th><th>Argumentos</th><th>Retorna</th><th>Descripción</th></tr>
+</thead><tbody>
+<tr><td>`ingest_url`</td><td>`req: IngestURLRequest`</td><td>`IngestURLResponse`</td><td>—</td></tr>
+</tbody></table>
+<br>
+<br>
+<h3 id="apirouterslibrospy">`api/routers/libros.py`</h3>
+<br>
+<blockquote>api/routers/libros.py — Libros management endpoints.</blockquote>
+<br>
+<p><strong>Importa de:</strong> <code>core.libros</code>, <code>core.logger</code></p>
+<br>
+<p><strong>Dependencias externas:</strong> <code>fastapi</code>, <code>pydantic</code></p>
+<br>
+<h4 id="clases">Clases</h4>
+<br>
+<h4 id="addlibrorequestbasemodel">`AddLibroRequest(BaseModel)`</h4>
+<br>
+<h4 id="addlibroresponsebasemodel">`AddLibroResponse(BaseModel)`</h4>
+<br>
+<h4 id="libroitembasemodel">`LibroItem(BaseModel)`</h4>
+<br>
+<h4 id="listlibrosresponsebasemodel">`ListLibrosResponse(BaseModel)`</h4>
+<br>
+<h4 id="donelibrorequestbasemodel">`DoneLibroRequest(BaseModel)`</h4>
+<br>
+<h4 id="donelibroresponsebasemodel">`DoneLibroResponse(BaseModel)`</h4>
+<br>
+<h4 id="funciones">Funciones</h4>
+<br>
+<table><thead>
+<tr><th>Función</th><th>Argumentos</th><th>Retorna</th><th>Descripción</th></tr>
+</thead><tbody>
+<tr><td>`add_libro`</td><td>`req: AddLibroRequest`</td><td>`AddLibroResponse`</td><td>—</td></tr>
+<tr><td>`list_libros`</td><td>—</td><td>`ListLibrosResponse`</td><td>—</td></tr>
+<tr><td>`mark_done`</td><td>`req: DoneLibroRequest`</td><td>`DoneLibroResponse`</td><td>—</td></tr>
+</tbody></table>
+<br>
+<br>
+<h3 id="apiroutersmediapy">`api/routers/media.py`</h3>
+<br>
+<blockquote>api/routers/media.py — Media (series y películas) management endpoints.</blockquote>
+<br>
+<p><strong>Importa de:</strong> <code>core.logger</code>, <code>core.media</code></p>
+<br>
+<p><strong>Dependencias externas:</strong> <code>fastapi</code>, <code>pydantic</code></p>
+<br>
+<h4 id="clases">Clases</h4>
+<br>
+<h4 id="addmediarequestbasemodel">`AddMediaRequest(BaseModel)`</h4>
+<br>
+<h4 id="addmediaresponsebasemodel">`AddMediaResponse(BaseModel)`</h4>
+<br>
+<h4 id="mediaitembasemodel">`MediaItem(BaseModel)`</h4>
+<br>
+<h4 id="listmediaresponsebasemodel">`ListMediaResponse(BaseModel)`</h4>
+<br>
+<h4 id="donemediarequestbasemodel">`DoneMediaRequest(BaseModel)`</h4>
+<br>
+<h4 id="donemediaresponsebasemodel">`DoneMediaResponse(BaseModel)`</h4>
+<br>
+<h4 id="funciones">Funciones</h4>
+<br>
+<table><thead>
+<tr><th>Función</th><th>Argumentos</th><th>Retorna</th><th>Descripción</th></tr>
+</thead><tbody>
+<tr><td>`add_media`</td><td>`req: AddMediaRequest`</td><td>`AddMediaResponse`</td><td>—</td></tr>
+<tr><td>`list_media`</td><td>—</td><td>`ListMediaResponse`</td><td>—</td></tr>
+<tr><td>`mark_done`</td><td>`req: DoneMediaRequest`</td><td>`DoneMediaResponse`</td><td>—</td></tr>
+</tbody></table>
+<br>
+<br>
+<h3 id="apiroutersprojectspy">`api/routers/projects.py`</h3>
+<br>
+<blockquote>api/routers/projects.py — /projects and /pending-actions endpoints</blockquote>
+<br>
+<p><strong>Importa de:</strong> <code>core.config</code>, <code>core.db</code>, <code>core.frontmatter</code></p>
+<br>
+<p><strong>Dependencias externas:</strong> <code>fastapi</code>, <code>json</code>, <code>pathlib</code>, <code>pydantic</code></p>
+<br>
+<p><strong>Constantes:</strong> <code>VAULT_PATH</code>, <code>REVIEW_PATH</code></p>
+<br>
+<h4 id="clases">Clases</h4>
+<br>
+<h4 id="projectitembasemodel">`ProjectItem(BaseModel)`</h4>
+<br>
+<h4 id="addtaskrequestbasemodel">`AddTaskRequest(BaseModel)`</h4>
+<br>
+<h4 id="addtaskresponsebasemodel">`AddTaskResponse(BaseModel)`</h4>
+<br>
+<h4 id="pendingtasksresponsebasemodel">`PendingTasksResponse(BaseModel)`</h4>
+<br>
+<h4 id="pendingactionrequestbasemodel">`PendingActionRequest(BaseModel)`</h4>
+<br>
+<h4 id="pendingactionresponsebasemodel">`PendingActionResponse(BaseModel)`</h4>
+<br>
+<h4 id="pendingactiondatabasemodel">`PendingActionData(BaseModel)`</h4>
+<br>
+<h4 id="funciones">Funciones</h4>
+<br>
+<table><thead>
+<tr><th>Función</th><th>Argumentos</th><th>Retorna</th><th>Descripción</th></tr>
+</thead><tbody>
+<tr><td>`_is_proyecto`</td><td>`md_file: Path`</td><td>`bool`</td><td>Return True if the .md file is a proyecto note based on its frontmatter tags.</td></tr>
+<tr><td>`_scan_projects`</td><td>`base: Path`, `source: str`</td><td>`list[ProjectItem]`</td><td>—</td></tr>
+<tr><td>`_get_pending_tasks`</td><td>`md_path: Path`</td><td>`list[str]`</td><td>Return text of all '- [ ]' items in ## Plan de acción section.</td></tr>
+<tr><td>`_add_task_to_plan`</td><td>`md_path: Path`, `task: str`</td><td>`None`</td><td>Insert '- [ ] task' at end of ## Plan de acción section.</td></tr>
+<tr><td>`list_projects`</td><td>—</td><td>`list[ProjectItem]`</td><td>Return all proyecto notes from vault and review folders.</td></tr>
+<tr><td>`get_pending_tasks`</td><td>`project_path: str`</td><td>`PendingTasksResponse`</td><td>—</td></tr>
+<tr><td>`add_task`</td><td>`req: AddTaskRequest`</td><td>`AddTaskResponse`</td><td>—</td></tr>
+<tr><td>`get_pending_action`</td><td>`chat_id: str`</td><td>`PendingActionData`</td><td>—</td></tr>
+<tr><td>`save_pending_action`</td><td>`req: PendingActionRequest`</td><td>`PendingActionResponse`</td><td>—</td></tr>
+<tr><td>`delete_pending_action`</td><td>`chat_id: str`</td><td>`PendingActionResponse`</td><td>—</td></tr>
+</tbody></table>
+<br>
+<br>
+<h3 id="apirouterspromptspy">`api/routers/prompts.py`</h3>
+<br>
+<blockquote>api/routers/prompts.py — GET /prompt/{name}</blockquote>
+<br>
+<p><strong>Dependencias externas:</strong> <code>fastapi</code>, <code>pathlib</code></p>
+<br>
+<p><strong>Constantes:</strong> <code>PROMPTS_DIR</code></p>
+<br>
+<h4 id="funciones">Funciones</h4>
+<br>
+<table><thead>
+<tr><th>Función</th><th>Argumentos</th><th>Retorna</th><th>Descripción</th></tr>
+</thead><tbody>
+<tr><td>`get_prompt`</td><td>`name: str`</td><td>`dict`</td><td>—</td></tr>
+</tbody></table>
+<br>
+<br>
+<h3 id="apiroutersquerypy">`api/routers/query.py`</h3>
+<br>
+<blockquote>api/routers/query.py — POST /query</blockquote>
+<br>
+<p><strong>Importa de:</strong> <code>core.rag</code></p>
+<br>
+<p><strong>Dependencias externas:</strong> <code>fastapi</code>, <code>pydantic</code>, <code>typing</code></p>
+<br>
+<h4 id="clases">Clases</h4>
+<br>
+<h4 id="queryrequestbasemodel">`QueryRequest(BaseModel)`</h4>
+<br>
+<h4 id="queryresponsebasemodel">`QueryResponse(BaseModel)`</h4>
+<br>
+<h4 id="funciones">Funciones</h4>
+<br>
+<table><thead>
+<tr><th>Función</th><th>Argumentos</th><th>Retorna</th><th>Descripción</th></tr>
+</thead><tbody>
+<tr><td>`query`</td><td>`req: QueryRequest`</td><td>`QueryResponse`</td><td>—</td></tr>
+</tbody></table>
+<br>
+<br>
+<h3 id="apiroutersreviewpy">`api/routers/review.py`</h3>
+<br>
+<blockquote>api/routers/review.py — /review endpoints</blockquote>
+<br>
+<p><strong>Importa de:</strong> <code>core.config</code>, <code>core.db</code>, <code>core.logger</code></p>
+<br>
+<p><strong>Dependencias externas:</strong> <code>fastapi</code>, <code>pathlib</code>, <code>pydantic</code>, <code>shutil</code>, <code>urllib</code></p>
+<br>
+<p><strong>Constantes:</strong> <code>REVIEW_PATH</code>, <code>VAULT_PATH</code>, <code>N8N_CHUNKS_WEBHOOK</code>, <code>AUTO_TRIGGER_CHUNKS</code></p>
+<br>
+<h4 id="clases">Clases</h4>
+<br>
+<h4 id="reviewfilebasemodel">`ReviewFile(BaseModel)`</h4>
+<br>
+<h4 id="reviewpendingresponsebasemodel">`ReviewPendingResponse(BaseModel)`</h4>
+<br>
+<h4 id="approverequestbasemodel">`ApproveRequest(BaseModel)`</h4>
+<br>
+<h4 id="approveresponsebasemodel">`ApproveResponse(BaseModel)`</h4>
+<br>
+<h4 id="funciones">Funciones</h4>
+<br>
+<table><thead>
+<tr><th>Función</th><th>Argumentos</th><th>Retorna</th><th>Descripción</th></tr>
+</thead><tbody>
+<tr><td>`get_pending_review`</td><td>—</td><td>`ReviewPendingResponse`</td><td>—</td></tr>
+<tr><td>`approve_note`</td><td>`req: ApproveRequest`</td><td>`ApproveResponse`</td><td>—</td></tr>
+<tr><td>`_update_db`</td><td>`review_path: Path`, `vault_relative: str`</td><td>`None`</td><td>—</td></tr>
+<tr><td>`_trigger_chunks`</td><td>—</td><td>`None`</td><td>—</td></tr>
+</tbody></table>
+<br>
+<br>
+<h3 id="apirouterssearchpy">`api/routers/search.py`</h3>
+<br>
+<blockquote>api/routers/search.py — POST /search</blockquote>
+<br>
+<p><strong>Importa de:</strong> <code>core.rag</code></p>
+<br>
+<p><strong>Dependencias externas:</strong> <code>fastapi</code>, <code>pydantic</code>, <code>typing</code></p>
+<br>
+<h4 id="clases">Clases</h4>
+<br>
+<h4 id="searchrequestbasemodel">`SearchRequest(BaseModel)`</h4>
+<br>
+<h4 id="searchresponsebasemodel">`SearchResponse(BaseModel)`</h4>
+<br>
+<h4 id="funciones">Funciones</h4>
+<br>
+<table><thead>
+<tr><th>Función</th><th>Argumentos</th><th>Retorna</th><th>Descripción</th></tr>
+</thead><tbody>
+<tr><td>`search`</td><td>`req: SearchRequest`</td><td>`SearchResponse`</td><td>—</td></tr>
+</tbody></table>
+<br>
+<br>
+<h3 id="apirouterstodospy">`api/routers/todos.py`</h3>
+<br>
+<blockquote>api/routers/todos.py — ToDo management endpoints.</blockquote>
+<br>
+<p><strong>Importa de:</strong> <code>core.logger</code>, <code>core.todo</code></p>
+<br>
+<p><strong>Dependencias externas:</strong> <code>fastapi</code>, <code>pydantic</code></p>
+<br>
+<h4 id="clases">Clases</h4>
+<br>
+<h4 id="addtodorequestbasemodel">`AddTodoRequest(BaseModel)`</h4>
+<br>
+<h4 id="addtodoresponsebasemodel">`AddTodoResponse(BaseModel)`</h4>
+<br>
+<h4 id="todoitembasemodel">`TodoItem(BaseModel)`</h4>
+<br>
+<h4 id="listtodosresponsebasemodel">`ListTodosResponse(BaseModel)`</h4>
+<br>
+<h4 id="donetodorequestbasemodel">`DoneTodoRequest(BaseModel)`</h4>
+<br>
+<h4 id="donetodoresponsebasemodel">`DoneTodoResponse(BaseModel)`</h4>
+<br>
+<h4 id="funciones">Funciones</h4>
+<br>
+<table><thead>
+<tr><th>Función</th><th>Argumentos</th><th>Retorna</th><th>Descripción</th></tr>
+</thead><tbody>
+<tr><td>`add_todo`</td><td>`req: AddTodoRequest`</td><td>`AddTodoResponse`</td><td>—</td></tr>
+<tr><td>`list_todos`</td><td>—</td><td>`ListTodosResponse`</td><td>—</td></tr>
+<tr><td>`mark_done`</td><td>`req: DoneTodoRequest`</td><td>`DoneTodoResponse`</td><td>—</td></tr>
+</tbody></table>
+<br>
+<br>
+<h3 id="apiserverpy">`api/server.py`</h3>
+<br>
+<blockquote>api/server.py — FastAPI application.</blockquote>
+<br>
+<p><strong>Importa de:</strong> <code>api.routers</code>, <code>core.config</code>, <code>core.db</code>, <code>core.embeddings</code>, <code>core.logger</code></p>
+<br>
+<p><strong>Dependencias externas:</strong> <code>contextlib</code>, <code>fastapi</code>, <code>time</code></p>
+<br>
+<h4 id="funciones">Funciones</h4>
+<br>
+<table><thead>
+<tr><th>Función</th><th>Argumentos</th><th>Retorna</th><th>Descripción</th></tr>
+</thead><tbody>
+<tr><td>`lifespan`</td><td>`app: FastAPI`</td><td>—</td><td>—</td></tr>
+<tr><td>`log_requests`</td><td>`request: Request`, `call_next`</td><td>—</td><td>—</td></tr>
+<tr><td>`health`</td><td>—</td><td>`dict`</td><td>—</td></tr>
+</tbody></table>
+<br>
+<br>
+<h3 id="core__init__py">`core/__init__.py`</h3>
+<br>
+<p><em>Módulo sin clases ni funciones (configuración, constantes, o imports).</em></p>
+<br>
+<br>
+<h3 id="corechunkerpy">`core/chunker.py`</h3>
+<br>
+<blockquote>core/chunker.py — Markdown chunking service.</blockquote>
+<br>
+<p><strong>Dependencias externas:</strong> <code>frontmatter</code>, <code>pathlib</code>, <code>re</code>, <code>typing</code>, <code>uuid</code></p>
+<br>
+<p><strong>Constantes:</strong> <code>MAX_CHUNK_CHARS</code>, <code>WIKILINK_RE</code></p>
+<br>
+<h4 id="clases">Clases</h4>
+<br>
+<h4 id="chunktypeddict">`Chunk(TypedDict)`</h4>
+<br>
+<h4 id="chunkerservice">`ChunkerService`</h4>
+<br>
+<table><thead>
+<tr><th>Método</th><th>Argumentos</th><th>Retorna</th><th>Descripción</th></tr>
+</thead><tbody>
+<tr><td>`chunk_file`</td><td>`file_path: Path`, `vault_root: Path`</td><td>`list[Chunk]`</td><td>Parse a .md file and return one Chunk per ## section.</td></tr>
+</tbody></table>
+<br>
+<details><summary>Métodos privados</summary>
+<br>
+<table><thead>
+<tr><th>Método</th><th>Argumentos</th><th>Retorna</th></tr>
+</thead><tbody>
+<tr><td>`_parse_frontmatter`</td><td>`content: str`</td><td>`tuple[dict, str]`</td></tr>
+<tr><td>`_split_on_headers`</td><td>`body: str`</td><td>`list[tuple[str, str]]`</td></tr>
+<tr><td>`_extract_wikilinks`</td><td>`text: str`</td><td>`list[str]`</td></tr>
+<tr><td>`_split_large_section`</td><td>`text: str`</td><td>`list[str]`</td></tr>
+<tr><td>`_infer_tipo`</td><td>`meta: dict`, `vault_file: str`</td><td>`str`</td></tr>
+</tbody></table>
+<br>
+</details>
+<br>
+<br>
+<h3 id="coreclassifypy">`core/classify.py`</h3>
+<br>
+<blockquote>core/classify.py — Classification service.</blockquote>
+<br>
+<p><strong>Importa de:</strong> <code>core.llm</code>, <code>core.logger</code></p>
+<br>
+<p><strong>Dependencias externas:</strong> <code>datetime</code>, <code>json</code>, <code>langchain_core</code>, <code>pathlib</code>, <code>typing</code></p>
+<br>
+<p><strong>Constantes:</strong> <code>PROMPT_PATH</code>, <code>VALID_TIPOS</code></p>
+<br>
+<h4 id="clases">Clases</h4>
+<br>
+<h4 id="classifyresulttypeddict">`ClassifyResult(TypedDict)`</h4>
+<br>
+<h4 id="classifyservice">`ClassifyService`</h4>
+<br>
+<table><thead>
+<tr><th>Método</th><th>Argumentos</th><th>Retorna</th><th>Descripción</th></tr>
+</thead><tbody>
+<tr><td>`classify`</td><td>`text: str`, `source: str` = `'telegram'`</td><td>`ClassifyResult`</td><td>Classify raw text. Returns ClassifyResult.</td></tr>
+</tbody></table>
+<br>
+<details><summary>Métodos privados</summary>
+<br>
+<table><thead>
+<tr><th>Método</th><th>Argumentos</th><th>Retorna</th></tr>
+</thead><tbody>
+<tr><td>`__init__`</td><td>—</td><td>`None`</td></tr>
+</tbody></table>
+<br>
+</details>
+<br>
+<h4 id="funciones">Funciones</h4>
+<br>
+<table><thead>
+<tr><th>Función</th><th>Argumentos</th><th>Retorna</th><th>Descripción</th></tr>
+</thead><tbody>
+<tr><td>`_extract_prefix`</td><td>`text: str`</td><td>`tuple[str</td><td>None, str]`</td><td>Detect a leading prefix and return (forced_tipo, cleaned_text).</td></tr>
+</tbody></table>
+<br>
+<br>
+<h3 id="coreconfigpy">`core/config.py`</h3>
+<br>
+<blockquote>core/config.py — Centralized settings via Pydantic BaseSettings.</blockquote>
+<br>
+<p><strong>Dependencias externas:</strong> <code>pathlib</code>, <code>pydantic</code>, <code>pydantic_settings</code></p>
+<br>
+<h4 id="clases">Clases</h4>
+<br>
+<h4 id="settingsbasesettings">`Settings(BaseSettings)`</h4>
+<br>
+<table><thead>
+<tr><th>Método</th><th>Argumentos</th><th>Retorna</th><th>Descripción</th></tr>
+</thead><tbody>
+<tr><td>`default_review_path`</td><td>`v`, `info`</td><td>—</td><td>—</td></tr>
+<tr><td>`default_git_root`</td><td>`v`, `info`</td><td>—</td><td>—</td></tr>
+<tr><td>`validate_runtime`</td><td>—</td><td>`None`</td><td>Call at startup to assert required credentials are set.</td></tr>
+</tbody></table>
+<br>
+<br>
+<h3 id="coredbpy">`core/db.py`</h3>
+<br>
+<blockquote>core/db.py — SQLite data access layer.</blockquote>
+<br>
+<p><strong>Dependencias externas:</strong> <code>contextlib</code>, <code>datetime</code>, <code>json</code>, <code>pathlib</code>, <code>sqlite3</code>, <code>typing</code></p>
+<br>
+<p><strong>Constantes:</strong> <code>DB_PATH</code>, <code>SCHEMA_PATH</code></p>
+<br>
+<h4 id="funciones">Funciones</h4>
+<br>
+<table><thead>
+<tr><th>Función</th><th>Argumentos</th><th>Retorna</th><th>Descripción</th></tr>
+</thead><tbody>
+<tr><td>`_json_dumps`</td><td>`obj: object`</td><td>`str`</td><td>JSON serializer that handles date/datetime objects.</td></tr>
+<tr><td>`get_conn`</td><td>—</td><td>`Generator[sqlite3.Connection, None, None]`</td><td>Yield a sqlite3 connection with WAL mode and Row factory enabled.</td></tr>
+<tr><td>`init_db`</td><td>—</td><td>`None`</td><td>Create all tables if they don't exist. Idempotent.</td></tr>
+<tr><td>`migrate_notes_embedded_at`</td><td>—</td><td>`None`</td><td>Add embedded_at column to notes table for existing databases.</td></tr>
+<tr><td>`migrate_tipo_check`</td><td>—</td><td>`None`</td><td>Add 'investigacion' to the tipo CHECK on notes and chunks tables.</td></tr>
+<tr><td>`insert_inbox`</td><td>`content: str`, `source: str`, `metadata: dict`</td><td>`int`</td><td>Insert a raw message into inbox. Returns the new row id.</td></tr>
+<tr><td>`get_unprocessed_inbox`</td><td>`limit: int` = `20`</td><td>`list[dict]`</td><td>Return up to `limit` unprocessed inbox rows as dicts.</td></tr>
+<tr><td>`mark_processed`</td><td>`inbox_id: int`, `error: str \</td><td>None` = `None`</td><td>`None`</td><td>Set processed=1 on an inbox row. Stores error message if provided.</td></tr>
+<tr><td>`insert_note`</td><td>`inbox_id: int`, `tipo: str`, `nombre: str`, `review_path: str`, `metadata: dict`</td><td>`int`</td><td>Insert a generated note record. Returns new note id.</td></tr>
+<tr><td>`set_note_vault_path`</td><td>`note_id: int`, `vault_path: str`</td><td>`None`</td><td>Update the vault_path of a note after human approval.</td></tr>
+<tr><td>`get_notes_pending_embedding`</td><td>—</td><td>`list[dict]`</td><td>Return notes that have been approved (vault_path set) but not yet embedded.</td></tr>
+<tr><td>`mark_note_embedded`</td><td>`note_id: int`</td><td>`None`</td><td>Mark a note as embedded (sets embedded_at). Called after chunking+embedding, even if 0 chunks.</td></tr>
+<tr><td>`get_note_by_inbox_id`</td><td>`inbox_id: int`</td><td>`dict</td><td>None`</td><td>—</td></tr>
+<tr><td>`get_note_by_vault_path`</td><td>`vault_path: str`</td><td>`dict</td><td>None`</td><td>Return the most recent notes row for a given vault_path, or None.</td></tr>
+<tr><td>`nullify_note_vault_path`</td><td>`vault_path: str`</td><td>`None`</td><td>Clear vault_path on a note when its file is deleted from the vault.</td></tr>
+<tr><td>`create_sync_inbox_entry`</td><td>—</td><td>`int`</td><td>Insert a synthetic inbox row to anchor vault-sync notes.</td></tr>
+<tr><td>`create_sync_note`</td><td>`inbox_id: int`, `tipo: str`, `nombre: str`, `vault_path: str`</td><td>`int`</td><td>Insert a synthetic notes row for a file written directly in the vault</td></tr>
+<tr><td>`insert_chunk`</td><td>`chunk: dict`</td><td>`None`</td><td>Insert a chunk row. chunk must match the chunk JSON schema.</td></tr>
+<tr><td>`mark_chunk_embedded`</td><td>`chunk_id: str`</td><td>`None`</td><td>Set embedded_at = now() for a chunk.</td></tr>
+<tr><td>`delete_chunks_by_file`</td><td>`vault_file: str`</td><td>`int`</td><td>Delete all chunks for a vault file. Returns count deleted.</td></tr>
+<tr><td>`get_chunks_by_file`</td><td>`vault_file: str`</td><td>`list[dict]`</td><td>Return all chunks for a given vault file.</td></tr>
+<tr><td>`log_processing`</td><td>`inbox_id: int \</td><td>None`, `stage: str`, `status: str`, `message: str` = `''`, `duration_ms: int` = `0`</td><td>`None`</td><td>Append a row to processing_log for observability.</td></tr>
+</tbody></table>
+<br>
+<br>
+<h3 id="coreembeddingspy">`core/embeddings.py`</h3>
+<br>
+<blockquote>core/embeddings.py — Embeddings service.</blockquote>
+<br>
+<p><strong>Importa de:</strong> <code>core</code>, <code>core.config</code>, <code>core.logger</code></p>
+<br>
+<p><strong>Dependencias externas:</strong> <code>functools</code>, <code>json</code>, <code>langchain_chroma</code>, <code>langchain_core</code>, <code>langchain_huggingface</code></p>
+<br>
+<p><strong>Constantes:</strong> <code>CHROMA_DIR</code>, <code>COLLECTION_NAME</code>, <code>EMBEDDING_MODEL</code></p>
+<br>
+<h4 id="clases">Clases</h4>
+<br>
+<h4 id="embeddingsservice">`EmbeddingsService`</h4>
+<br>
+<table><thead>
+<tr><th>Método</th><th>Argumentos</th><th>Retorna</th><th>Descripción</th></tr>
+</thead><tbody>
+<tr><td>`embed_chunks`</td><td>`chunks: list[dict]`, `note_id: int`</td><td>`int`</td><td>Embed a list of chunks and upsert into ChromaDB + SQLite.</td></tr>
+<tr><td>`delete_by_file`</td><td>`vault_file: str`</td><td>`int`</td><td>Delete all ChromaDB docs and SQLite chunks for a vault file.</td></tr>
+</tbody></table>
+<br>
+<h4 id="funciones">Funciones</h4>
+<br>
+<table><thead>
+<tr><th>Función</th><th>Argumentos</th><th>Retorna</th><th>Descripción</th></tr>
+</thead><tbody>
+<tr><td>`get_embeddings`</td><td>—</td><td>`HuggingFaceEmbeddings`</td><td>Cached — model loads once per process lifetime.</td></tr>
+<tr><td>`get_chroma`</td><td>—</td><td>`Chroma`</td><td>Cached Chroma client.</td></tr>
+</tbody></table>
+<br>
+<br>
+<h3 id="corefrontmatterpy">`core/frontmatter.py`</h3>
+<br>
+<blockquote>core/frontmatter.py — YAML frontmatter parsing utilities.</blockquote>
+<br>
+<p><strong>Dependencias externas:</strong> <code>re</code></p>
+<br>
+<h4 id="funciones">Funciones</h4>
+<br>
+<table><thead>
+<tr><th>Función</th><th>Argumentos</th><th>Retorna</th><th>Descripción</th></tr>
+</thead><tbody>
+<tr><td>`extract_frontmatter_tags`</td><td>`content: str`</td><td>`list[str]`</td><td>Extract tags list from YAML frontmatter. Returns [] on parse failure.</td></tr>
+<tr><td>`has_frontmatter`</td><td>`content: str`</td><td>`bool`</td><td>Return True if content starts with a YAML frontmatter block.</td></tr>
+</tbody></table>
+<br>
+<br>
+<h3 id="corelibrospy">`core/libros.py`</h3>
+<br>
+<blockquote>core/libros.py — Manage the single Libros.md file in the vault.</blockquote>
+<br>
+<p><strong>Importa de:</strong> <code>core.config</code></p>
+<br>
+<p><strong>Dependencias externas:</strong> <code>datetime</code>, <code>pathlib</code>, <code>re</code></p>
+<br>
+<h4 id="funciones">Funciones</h4>
+<br>
+<table><thead>
+<tr><th>Función</th><th>Argumentos</th><th>Retorna</th><th>Descripción</th></tr>
+</thead><tbody>
+<tr><td>`_libros_file`</td><td>—</td><td>`Path`</td><td>—</td></tr>
+<tr><td>`_init_file`</td><td>—</td><td>`None`</td><td>Create Libros.md with base structure if it does not exist.</td></tr>
+<tr><td>`_read`</td><td>—</td><td>`str`</td><td>—</td></tr>
+<tr><td>`_write`</td><td>`content: str`</td><td>`None`</td><td>—</td></tr>
+<tr><td>`_update_timestamp`</td><td>`content: str`</td><td>`str`</td><td>—</td></tr>
+<tr><td>`_parse_pending`</td><td>`content: str`</td><td>`list[str]`</td><td>Return list of pending item texts (without the '- [ ] ' prefix).</td></tr>
+<tr><td>`add_item`</td><td>`text: str`</td><td>`None`</td><td>Append a new item to the Por Leer section.</td></tr>
+<tr><td>`get_pending`</td><td>—</td><td>`list[dict]`</td><td>Return pending items as [{"index": 1, "text": "..."}, ...].</td></tr>
+<tr><td>`mark_done`</td><td>`index: int`</td><td>`bool`</td><td>Mark the N-th pending item (1-based) as read.</td></tr>
+</tbody></table>
+<br>
+<br>
+<h3 id="corellmpy">`core/llm.py`</h3>
+<br>
+<blockquote>core/llm.py — LLM factory.</blockquote>
+<br>
+<p><strong>Importa de:</strong> <code>core.config</code></p>
+<br>
+<p><strong>Dependencias externas:</strong> <code>functools</code>, <code>langchain_google_genai</code>, <code>langchain_openai</code></p>
+<br>
+<p><strong>Constantes:</strong> <code>FREE_OPENROUTER_MODELS</code></p>
+<br>
+<h4 id="funciones">Funciones</h4>
+<br>
+<table><thead>
+<tr><th>Función</th><th>Argumentos</th><th>Retorna</th><th>Descripción</th></tr>
+</thead><tbody>
+<tr><td>`_make_openrouter`</td><td>`model: str`</td><td>—</td><td>—</td></tr>
+<tr><td>`_make_gemini`</td><td>`model: str` = `''`</td><td>—</td><td>—</td></tr>
+<tr><td>`get_llm`</td><td>—</td><td>—</td><td>Return a cached LLM instance with cross-provider fallback.</td></tr>
+</tbody></table>
+<br>
+<br>
+<h3 id="coreloggerpy">`core/logger.py`</h3>
+<br>
+<blockquote>core/logger.py — Shared logger factory.</blockquote>
+<br>
+<p><strong>Dependencias externas:</strong> <code>functools</code>, <code>logging</code>, <code>pathlib</code>, <code>sys</code></p>
+<br>
+<p><strong>Constantes:</strong> <code>LOGS_DIR</code></p>
+<br>
+<h4 id="funciones">Funciones</h4>
+<br>
+<table><thead>
+<tr><th>Función</th><th>Argumentos</th><th>Retorna</th><th>Descripción</th></tr>
+</thead><tbody>
+<tr><td>`get_logger`</td><td>`name: str`</td><td>`logging.Logger`</td><td>Return a cached logger that writes to logs/{name}.log and stdout.</td></tr>
+</tbody></table>
+<br>
+<br>
+<h3 id="coremd_generatorpy">`core/md_generator.py`</h3>
+<br>
+<blockquote>core/md_generator.py — Markdown note generation service.</blockquote>
+<br>
+<p><strong>Importa de:</strong> <code>core.classify</code>, <code>core.config</code>, <code>core.db</code>, <code>core.frontmatter</code>, <code>core.llm</code>, <code>core.logger</code>, <code>core.rag</code></p>
+<br>
+<p><strong>Dependencias externas:</strong> <code>json</code>, <code>langchain_core</code>, <code>pathlib</code>, <code>re</code></p>
+<br>
+<p><strong>Constantes:</strong> <code>VAULT_PATH</code>, <code>REVIEW_PATH</code>, <code>PROMPTS_DIR</code>, <code>RELATED_CONTEXT_CHARS</code>, <code>SIMILARITY_THRESHOLD</code></p>
+<br>
+<h4 id="clases">Clases</h4>
+<br>
+<h4 id="mdgeneratorservice">`MDGeneratorService`</h4>
+<br>
+<table><thead>
+<tr><th>Método</th><th>Argumentos</th><th>Retorna</th><th>Descripción</th></tr>
+</thead><tbody>
+<tr><td>`generate`</td><td>`classify_result: ClassifyResult`, `inbox_id: int`</td><td>`tuple[str, Path, int, str, str</td><td>None]`</td><td>Generate a .md note from a ClassifyResult.</td></tr>
+</tbody></table>
+<br>
+<details><summary>Métodos privados</summary>
+<br>
+<table><thead>
+<tr><th>Método</th><th>Argumentos</th><th>Retorna</th></tr>
+</thead><tbody>
+<tr><td>`__init__`</td><td>—</td><td>`None`</td></tr>
+<tr><td>`_generate_append`</td><td>`classify_result: ClassifyResult`, `inbox_id: int`, `existing_path: Path`, `existing_content: str`</td><td>`tuple[str, Path, int, str, str]`</td></tr>
+<tr><td>`_find_similar`</td><td>`classify_result: ClassifyResult`</td><td>`tuple[Path</td><td>None, str</td><td>None]`</td></tr>
+<tr><td>`_find_similar_in_review`</td><td>`nombre: str`, `tags: set[str]`</td><td>`Path</td><td>None`</td></tr>
+<tr><td>`_find_similar_in_vault`</td><td>`resumen: str`, `tipo: str \</td><td>None` = `None`</td><td>`str</td><td>None`</td></tr>
+<tr><td>`_get_output_path`</td><td>`tipo: str`, `nombre: str`, `area: str`</td><td>`Path`</td></tr>
+<tr><td>`_get_append_path`</td><td>`tipo: str`, `nombre: str`, `area: str`</td><td>`Path`</td></tr>
+<tr><td>`_load_related_context`</td><td>`related: list[str]`</td><td>`str`</td></tr>
+</tbody></table>
+<br>
+</details>
+<br>
+<h4 id="funciones">Funciones</h4>
+<br>
+<table><thead>
+<tr><th>Función</th><th>Argumentos</th><th>Retorna</th><th>Descripción</th></tr>
+</thead><tbody>
+<tr><td>`_strip_fences`</td><td>`text: str`</td><td>`str`</td><td>—</td></tr>
+<tr><td>`_normalize`</td><td>`name: str`</td><td>`str`</td><td>Lowercase, remove accents approximation, collapse spaces.</td></tr>
+</tbody></table>
+<br>
+<br>
+<h3 id="coremediapy">`core/media.py`</h3>
+<br>
+<blockquote>core/media.py — Manage the single Media.md file in the vault.</blockquote>
+<br>
+<p><strong>Importa de:</strong> <code>core.config</code></p>
+<br>
+<p><strong>Dependencias externas:</strong> <code>datetime</code>, <code>pathlib</code>, <code>re</code></p>
+<br>
+<h4 id="funciones">Funciones</h4>
+<br>
+<table><thead>
+<tr><th>Función</th><th>Argumentos</th><th>Retorna</th><th>Descripción</th></tr>
+</thead><tbody>
+<tr><td>`_media_file`</td><td>—</td><td>`Path`</td><td>—</td></tr>
+<tr><td>`_init_file`</td><td>—</td><td>`None`</td><td>Create Media.md with base structure if it does not exist.</td></tr>
+<tr><td>`_read`</td><td>—</td><td>`str`</td><td>—</td></tr>
+<tr><td>`_write`</td><td>`content: str`</td><td>`None`</td><td>—</td></tr>
+<tr><td>`_update_timestamp`</td><td>`content: str`</td><td>`str`</td><td>—</td></tr>
+<tr><td>`_parse_pending`</td><td>`content: str`</td><td>`list[str]`</td><td>Return list of pending item texts (without the '- [ ] ' prefix).</td></tr>
+<tr><td>`add_item`</td><td>`text: str`</td><td>`None`</td><td>Append a new item to the Por Ver section.</td></tr>
+<tr><td>`get_pending`</td><td>—</td><td>`list[dict]`</td><td>Return pending items as [{"index": 1, "text": "..."}, ...].</td></tr>
+<tr><td>`mark_done`</td><td>`index: int`</td><td>`bool`</td><td>Mark the N-th pending item (1-based) as watched.</td></tr>
+</tbody></table>
+<br>
+<br>
+<h3 id="coreragpy">`core/rag.py`</h3>
+<br>
+<blockquote>core/rag.py — RAG service.</blockquote>
+<br>
+<p><strong>Importa de:</strong> <code>core.embeddings</code>, <code>core.llm</code>, <code>core.logger</code></p>
+<br>
+<p><strong>Dependencias externas:</strong> <code>json</code>, <code>langchain_core</code>, <code>pathlib</code></p>
+<br>
+<p><strong>Constantes:</strong> <code>PROMPTS_DIR</code>, <code>DEFAULT_TOP_K</code></p>
+<br>
+<h4 id="clases">Clases</h4>
+<br>
+<h4 id="ragservice">`RAGService`</h4>
+<br>
+<table><thead>
+<tr><th>Método</th><th>Argumentos</th><th>Retorna</th><th>Descripción</th></tr>
+</thead><tbody>
+<tr><td>`search`</td><td>`query: str`, `top_k: int` = `DEFAULT_TOP_K`, `filter_tipo: str \</td><td>None` = `None`</td><td>`list[dict]`</td><td>Embed query and run similarity search in ChromaDB.</td></tr>
+<tr><td>`answer`</td><td>`query: str`, `chunks: list[dict]`</td><td>`tuple[str, list[str]]`</td><td>Format chunks as numbered context blocks, call LLM, return (answer, sources).</td></tr>
+</tbody></table>
+<br>
+<br>
+<h3 id="coretodopy">`core/todo.py`</h3>
+<br>
+<blockquote>core/todo.py — Manage the single ToDo.md file in the vault.</blockquote>
+<br>
+<p><strong>Importa de:</strong> <code>core.config</code></p>
+<br>
+<p><strong>Dependencias externas:</strong> <code>datetime</code>, <code>pathlib</code>, <code>re</code></p>
+<br>
+<h4 id="funciones">Funciones</h4>
+<br>
+<table><thead>
+<tr><th>Función</th><th>Argumentos</th><th>Retorna</th><th>Descripción</th></tr>
+</thead><tbody>
+<tr><td>`_todo_file`</td><td>—</td><td>`Path`</td><td>—</td></tr>
+<tr><td>`_init_file`</td><td>—</td><td>`None`</td><td>Create ToDo.md with base structure if it does not exist.</td></tr>
+<tr><td>`_read`</td><td>—</td><td>`str`</td><td>—</td></tr>
+<tr><td>`_write`</td><td>`content: str`</td><td>`None`</td><td>—</td></tr>
+<tr><td>`_update_timestamp`</td><td>`content: str`</td><td>`str`</td><td>—</td></tr>
+<tr><td>`_parse_pending`</td><td>`content: str`</td><td>`list[str]`</td><td>Return list of pending item texts (without the '- [ ] ' prefix).</td></tr>
+<tr><td>`add_item`</td><td>`text: str`</td><td>`None`</td><td>Append a new pending todo item.</td></tr>
+<tr><td>`get_pending`</td><td>—</td><td>`list[dict]`</td><td>Return pending items as [{"index": 1, "text": "..."}, ...].</td></tr>
+<tr><td>`mark_done`</td><td>`index: int`</td><td>`bool`</td><td>Mark the N-th pending item (1-based) as done.</td></tr>
+</tbody></table>
+<br>
+<br>
+<h3 id="coreurl_loaderpy">`core/url_loader.py`</h3>
+<br>
+<blockquote>core/url_loader.py — Extracts content from YouTube URLs.</blockquote>
+<br>
+<p><strong>Dependencias externas:</strong> <code>httpx</code>, <code>re</code>, <code>youtube_transcript_api</code></p>
+<br>
+<h4 id="clases">Clases</h4>
+<br>
+<h4 id="urlloaderservice">`URLLoaderService`</h4>
+<br>
+<table><thead>
+<tr><th>Método</th><th>Argumentos</th><th>Retorna</th><th>Descripción</th></tr>
+</thead><tbody>
+<tr><td>`load`</td><td>`url: str`</td><td>`str`</td><td>Extract transcript and metadata from a YouTube URL.</td></tr>
+</tbody></table>
+<br>
+<details><summary>Métodos privados</summary>
+<br>
+<table><thead>
+<tr><th>Método</th><th>Argumentos</th><th>Retorna</th></tr>
+</thead><tbody>
+<tr><td>`_extract_video_id`</td><td>`url: str`</td><td>`str</td><td>None`</td></tr>
+<tr><td>`_fetch_metadata`</td><td>`url: str`</td><td>`tuple[str, str]`</td></tr>
+<tr><td>`_fetch_transcript`</td><td>`video_id: str`</td><td>`list[dict]`</td></tr>
+<tr><td>`_calc_duration`</td><td>`segments: list[dict]`</td><td>`str`</td></tr>
+<tr><td>`_format_result`</td><td>`title: str`, `channel: str`, `url: str`, `duration: str`, `content: str`</td><td>`str`</td></tr>
+</tbody></table>
+<br>
+</details>
+<br>
+<br>
+<h3 id="scriptsapprove_notepy">`scripts/approve_note.py`</h3>
+<br>
+<blockquote>scripts/approve_note.py — Human approval tool.</blockquote>
+<br>
+<p><strong>Importa de:</strong> <code>core.config</code>, <code>core.db</code></p>
+<br>
+<p><strong>Dependencias externas:</strong> <code>argparse</code>, <code>pathlib</code>, <code>re</code>, <code>shutil</code>, <code>sys</code>, <code>urllib</code></p>
+<br>
+<p><strong>Constantes:</strong> <code>VAULT_PATH</code>, <code>REVIEW_PATH</code>, <code>N8N_CHUNKS_WEBHOOK</code>, <code>AUTO_TRIGGER_CHUNKS</code></p>
+<br>
+<h4 id="funciones">Funciones</h4>
+<br>
+<table><thead>
+<tr><th>Función</th><th>Argumentos</th><th>Retorna</th><th>Descripción</th></tr>
+</thead><tbody>
+<tr><td>`list_pending`</td><td>—</td><td>`None`</td><td>List all .md files currently in /review.</td></tr>
+<tr><td>`approve`</td><td>`review_path: Path`, `vault_subpath: str \</td><td>None`, `trigger_chunks: bool`</td><td>`None`</td><td>—</td></tr>
+<tr><td>`_approve_append`</td><td>`review_path: Path`, `trigger_chunks: bool`</td><td>`None`</td><td>Merge an _append.md patch into the existing vault note.</td></tr>
+<tr><td>`_merge_sections`</td><td>`original: str`, `patch: str`</td><td>`str`</td><td>Merge patch content into original note section by section.</td></tr>
+<tr><td>`_split_sections`</td><td>`text: str`</td><td>`list[dict]`</td><td>Split a markdown document into a list of {"heading": str\</td><td>None, "body": str}.</td></tr>
+<tr><td>`_join_sections`</td><td>`sections: list[dict]`</td><td>`str`</td><td>—</td></tr>
+<tr><td>`_norm_heading`</td><td>`heading: str \</td><td>None`</td><td>`str`</td><td>Normalize a heading for comparison: lowercase, strip #, strip whitespace.</td></tr>
+<tr><td>`_update_db`</td><td>`review_path: Path`, `vault_relative: str`</td><td>`None`</td><td>Find the note by review_path and update vault_path.</td></tr>
+<tr><td>`_trigger_chunks_workflow`</td><td>—</td><td>`None`</td><td>Call the n8n chunks webhook to process the newly approved note immediately.</td></tr>
+<tr><td>`main`</td><td>—</td><td>`None`</td><td>—</td></tr>
+</tbody></table>
+<br>
+<br>
+<h3 id="scriptsimport_droppy">`scripts/import_drop.py`</h3>
+<br>
+<blockquote>scripts/import_drop.py — Import AI chat summaries into the vault pipeline.</blockquote>
+<br>
+<p><strong>Importa de:</strong> <code>core.classify</code>, <code>core.config</code>, <code>core.db</code>, <code>core.logger</code>, <code>core.md_generator</code></p>
+<br>
+<p><strong>Dependencias externas:</strong> <code>argparse</code>, <code>datetime</code>, <code>pathlib</code>, <code>shutil</code>, <code>sys</code></p>
+<br>
+<p><strong>Constantes:</strong> <code>VAULT_PATH</code>, <code>IMPORT_DIR</code>, <code>DONE_DIR</code></p>
+<br>
+<h4 id="funciones">Funciones</h4>
+<br>
+<table><thead>
+<tr><th>Función</th><th>Argumentos</th><th>Retorna</th><th>Descripción</th></tr>
+</thead><tbody>
+<tr><td>`list_pending`</td><td>—</td><td>`list[Path]`</td><td>—</td></tr>
+<tr><td>`archive`</td><td>`source: Path`</td><td>`Path`</td><td>Move a processed file to _done/ with a timestamp suffix.</td></tr>
+<tr><td>`process_file`</td><td>`file_path: Path`, `dry_run: bool` = `False`</td><td>`None`</td><td>—</td></tr>
+<tr><td>`main`</td><td>—</td><td>`None`</td><td>—</td></tr>
+</tbody></table>
+<br>
+<br>
+<h3 id="scriptsimport_taskspy">`scripts/import_tasks.py`</h3>
+<br>
+<blockquote>scripts/import_tasks.py — Import task session logs from _import/ into the vault.</blockquote>
+<br>
+<p><strong>Importa de:</strong> <code>core.chunker</code>, <code>core.config</code>, <code>core.db</code>, <code>core.embeddings</code>, <code>core.llm</code></p>
+<br>
+<p><strong>Dependencias externas:</strong> <code>argparse</code>, <code>datetime</code>, <code>langchain_core</code>, <code>logging</code>, <code>pathlib</code>, <code>sys</code></p>
+<br>
+<p><strong>Constantes:</strong> <code>VAULT_PATH</code>, <code>IMPORT_DIR</code>, <code>TASKS_DIR</code>, <code>PROCESSED_DIR</code>, <code>PROMPT_PATH</code>, <code>LOG_FILE</code></p>
+<br>
+<h4 id="funciones">Funciones</h4>
+<br>
+<table><thead>
+<tr><th>Función</th><th>Argumentos</th><th>Retorna</th><th>Descripción</th></tr>
+</thead><tbody>
+<tr><td>`_setup_logging`</td><td>—</td><td>`logging.Logger`</td><td>—</td></tr>
+<tr><td>`_task_id_from_stem`</td><td>`stem: str`</td><td>`str</td><td>None`</td><td>Extract task_id from a log filename stem.</td></tr>
+<tr><td>`_collect_logs`</td><td>—</td><td>`dict[str, list[Path]]`</td><td>Return {task_id: [sorted log paths]} for all *_log*.md files in IMPORT_DIR.</td></tr>
+<tr><td>`_synthesize`</td><td>`task_id: str`, `logs: list[Path]`, `existing_note: str \</td><td>None`</td><td>`str`</td><td>—</td></tr>
+<tr><td>`_embed`</td><td>`vault_file: str`, `note_id: int`</td><td>`int`</td><td>—</td></tr>
+<tr><td>`process`</td><td>`dry_run: bool` = `False`</td><td>`int`</td><td>Process all log files in _import/. Returns number of errors.</td></tr>
+<tr><td>`main`</td><td>—</td><td>`None`</td><td>—</td></tr>
+</tbody></table>
+<br>
+<br>
+<h3 id="scriptsprocess_unprocessedpy">`scripts/process_unprocessed.py`</h3>
+<br>
+<blockquote>scripts/process_unprocessed.py — Fallback para procesar inbox no procesado.</blockquote>
+<br>
+<p><strong>Importa de:</strong> <code>core.config</code>, <code>core.logger</code></p>
+<br>
+<p><strong>Dependencias externas:</strong> <code>httpx</code>, <code>logging</code>, <code>pathlib</code>, <code>sys</code>, <code>time</code>, <code>urllib</code></p>
+<br>
+<p><strong>Constantes:</strong> <code>API_BASE</code>, <code>MAX_ITEMS</code>, <code>PAUSE_BETWEEN</code></p>
+<br>
+<h4 id="funciones">Funciones</h4>
+<br>
+<table><thead>
+<tr><th>Función</th><th>Argumentos</th><th>Retorna</th><th>Descripción</th></tr>
+</thead><tbody>
+<tr><td>`send_telegram`</td><td>`chat_id: str`, `text: str`</td><td>`None`</td><td>Enviar mensaje por Telegram (usando urllib, sin dependencias extra).</td></tr>
+<tr><td>`process_item`</td><td>`item: dict`, `client: httpx.Client`</td><td>`None`</td><td>—</td></tr>
+<tr><td>`main`</td><td>—</td><td>`None`</td><td>—</td></tr>
+</tbody></table>
+<br>
+<br>
+<h3 id="scriptssearchpy">`scripts/search.py`</h3>
+<br>
+<blockquote>scripts/search.py — Búsqueda semántica + RAG sobre el vault.</blockquote>
+<br>
+<p><strong>Dependencias externas:</strong> <code>argparse</code>, <code>json</code>, <code>pathlib</code>, <code>sys</code>, <code>textwrap</code>, <code>urllib</code></p>
+<br>
+<p><strong>Constantes:</strong> <code>API_DEFAULT</code>, <code>TIPOS</code></p>
+<br>
+<h4 id="funciones">Funciones</h4>
+<br>
+<table><thead>
+<tr><th>Función</th><th>Argumentos</th><th>Retorna</th><th>Descripción</th></tr>
+</thead><tbody>
+<tr><td>`_hr`</td><td>`char: str` = `'─'`</td><td>`str`</td><td>—</td></tr>
+<tr><td>`print_chunks`</td><td>`chunks: list[dict]`</td><td>`None`</td><td>—</td></tr>
+<tr><td>`print_answer`</td><td>`answer: str`, `sources: list[str]`</td><td>`None`</td><td>—</td></tr>
+<tr><td>`call_query_api`</td><td>`api_url: str`, `query: str`, `top_k: int`, `filter_tipo: str \</td><td>None`</td><td>`dict`</td><td>—</td></tr>
+<tr><td>`call_search_api`</td><td>`api_url: str`, `query: str`, `top_k: int`, `filter_tipo: str \</td><td>None`</td><td>`list[dict]`</td><td>—</td></tr>
+<tr><td>`run`</td><td>`query: str`, `top_k: int`, `filter_tipo: str \</td><td>None`, `solo_buscar: bool`, `mostrar_chunks: bool`, `api_url: str`</td><td>`None`</td><td>—</td></tr>
+<tr><td>`main`</td><td>—</td><td>`None`</td><td>—</td></tr>
+</tbody></table>
+<br>
+<br>
+<h3 id="scriptstelegram_botpy">`scripts/telegram_bot.py`</h3>
+<br>
+<blockquote>scripts/telegram_bot.py — Telegram bot replacing n8n workflow_ingesta.json.</blockquote>
+<br>
+<p><strong>Importa de:</strong> <code>core.config</code>, <code>core.logger</code></p>
+<br>
+<p><strong>Dependencias externas:</strong> <code>html</code>, <code>httpx</code>, <code>json</code>, <code>logging</code>, <code>pathlib</code>, <code>re</code>, <code>sys</code>, <code>telegram</code>, <code>typing</code>, <code>urllib</code></p>
+<br>
+<p><strong>Constantes:</strong> <code>API_BASE</code>, <code>BOT_TOKEN</code>, <code>CHAT_ID</code></p>
+<br>
+<h4 id="funciones">Funciones</h4>
+<br>
+<table><thead>
+<tr><th>Función</th><th>Argumentos</th><th>Retorna</th><th>Descripción</th></tr>
+</thead><tbody>
+<tr><td>`_is_youtube_url`</td><td>`text: str`</td><td>`bool`</td><td>—</td></tr>
+<tr><td>`api_get`</td><td>`path: str`, `params: dict \</td><td>None` = `None`</td><td>`Any`</td><td>—</td></tr>
+<tr><td>`api_post`</td><td>`path: str`, `json_body: dict \</td><td>None` = `None`</td><td>`Any`</td><td>—</td></tr>
+<tr><td>`esc`</td><td>`text: str`</td><td>`str`</td><td>Escape special HTML characters for Telegram HTML parse mode.</td></tr>
+<tr><td>`truncate`</td><td>`text: str`, `max_len: int` = `3800`</td><td>`str`</td><td>Truncate text to max_len, leaving room for Telegram limit (4096).</td></tr>
+<tr><td>`cmd_comandos`</td><td>`update: Update`, `context`</td><td>`None`</td><td>Lista de comandos disponibles.</td></tr>
+<tr><td>`cmd_yt`</td><td>`update: Update`, `context`</td><td>`None`</td><td>Ingesta un video de YouTube como nota: /yt <url></td></tr>
+<tr><td>`cmd_review`</td><td>`update: Update`, `context`</td><td>`None`</td><td>Lista notas pendientes agrupadas por área.</td></tr>
+<tr><td>`cmd_aprobar`</td><td>`update: Update`, `context`</td><td>`None`</td><td>Aprueba una nota: /aprobar NombreNota</td></tr>
+<tr><td>`cmd_tarea`</td><td>`update: Update`, `context`</td><td>`None`</td><td>Agregar tarea a proyecto: /tarea Proyecto \</td><td>descripción de tarea</td></tr>
+<tr><td>`cmd_proyecto`</td><td>`update: Update`, `context`</td><td>`None`</td><td>Crea una nota de proyecto: /proyecto <descripción></td></tr>
+<tr><td>`cmd_proyectos`</td><td>`update: Update`, `context`</td><td>`None`</td><td>Lista todos los proyectos.</td></tr>
+<tr><td>`cmd_todos`</td><td>`update: Update`, `context`</td><td>`None`</td><td>Lista todos pendientes.</td></tr>
+<tr><td>`cmd_todo`</td><td>`update: Update`, `context`</td><td>`None`</td><td>Agregar un todo: /todo texto del todo</td></tr>
+<tr><td>`cmd_done`</td><td>`update: Update`, `context`</td><td>`None`</td><td>Marcar todo como hecho: /done índice</td></tr>
+<tr><td>`cmd_media`</td><td>`update: Update`, `context`</td><td>`None`</td><td>Agregar media: /media texto</td></tr>
+<tr><td>`cmd_medias`</td><td>`update: Update`, `context`</td><td>`None`</td><td>Lista media pendiente.</td></tr>
+<tr><td>`cmd_mediadone`</td><td>`update: Update`, `context`</td><td>`None`</td><td>Marcar media como vista: /mediadone índice</td></tr>
+<tr><td>`cmd_libro`</td><td>`update: Update`, `context`</td><td>`None`</td><td>Agregar libro: /libro texto</td></tr>
+<tr><td>`cmd_libros`</td><td>`update: Update`, `context`</td><td>`None`</td><td>Lista libros pendientes.</td></tr>
+<tr><td>`cmd_librodone`</td><td>`update: Update`, `context`</td><td>`None`</td><td>Marcar libro como leído: /librodone índice</td></tr>
+<tr><td>`cmd_prompt`</td><td>`update: Update`, `context`</td><td>`None`</td><td>Muestra la plantilla de chat import.</td></tr>
+<tr><td>`cmd_import`</td><td>`update: Update`, `context`</td><td>`None`</td><td>Ejecuta importación de archivos en _import/.</td></tr>
+<tr><td>`cmd_buscar`</td><td>`update: Update`, `context`</td><td>`None`</td><td>Búsqueda semántica con RAG: /buscar [solo] [tipo:X] query</td></tr>
+<tr><td>`cmd_tareas`</td><td>`update: Update`, `context`</td><td>`None`</td><td>Lista tareas de proyectos. Si se especifica proyecto, muestra sus tareas.</td></tr>
+<tr><td>`_find_project_by_name`</td><td>`proyectos: list`, `query: str`</td><td>`dict</td><td>None`</td><td>Busca proyecto por nombre (coincidencia parcial).</td></tr>
+<tr><td>`_listar_proyectos_para_seleccion`</td><td>`update: Update`, `chat_id: str`, `action_type: str`</td><td>`None`</td><td>Lista proyectos y guarda pending action para selección.</td></tr>
+<tr><td>`_save_pending_and_list`</td><td>`update: Update`, `chat_id: str`, `action_type: str`, `payload: dict`</td><td>`None`</td><td>Guarda pending action y lista proyectos para selección.</td></tr>
+<tr><td>`handle_pending_action`</td><td>`update: Update`, `context`</td><td>`None`</td><td>Procesa respuesta numérica para una acción pendiente.</td></tr>
+<tr><td>`handle_message`</td><td>`update: Update`, `context`</td><td>`None`</td><td>Procesa mensajes de texto: inbox + clasificación + generación de nota.</td></tr>
+<tr><td>`main`</td><td>—</td><td>`None`</td><td>—</td></tr>
+</tbody></table>
+<br>
+<br>
+<h3 id="scriptsvault_syncpy">`scripts/vault_sync.py`</h3>
+<br>
+<blockquote>scripts/vault_sync.py — Daily vault sync.</blockquote>
+<br>
+<p><strong>Importa de:</strong> <code>core.chunker</code>, <code>core.config</code>, <code>core.db</code>, <code>core.embeddings</code></p>
+<br>
+<p><strong>Dependencias externas:</strong> <code>argparse</code>, <code>chromadb</code>, <code>datetime</code>, <code>frontmatter</code>, <code>logging</code>, <code>pathlib</code>, <code>re</code>, <code>sqlite3</code>, <code>subprocess</code>, <code>sys</code>, <code>urllib</code></p>
+<br>
+<p><strong>Constantes:</strong> <code>VAULT_PATH</code>, <code>EXCLUDED_DIRS</code>, <code>GIT_ROOT</code>, <code>LOG_FILE</code>, <code>TELEGRAM_BOT_TOKEN</code>, <code>TELEGRAM_CHAT_ID</code>, <code>DROPBOX_PY</code></p>
+<br>
+<h4 id="funciones">Funciones</h4>
+<br>
+<table><thead>
+<tr><th>Función</th><th>Argumentos</th><th>Retorna</th><th>Descripción</th></tr>
+</thead><tbody>
+<tr><td>`_setup_logging`</td><td>—</td><td>`logging.Logger`</td><td>—</td></tr>
+<tr><td>`send_telegram`</td><td>`msg: str`</td><td>`None`</td><td>—</td></tr>
+<tr><td>`check_dropbox_synced`</td><td>—</td><td>`bool`</td><td>Return True if Dropbox reports 'Actualizado' (fully synced).</td></tr>
+<tr><td>`_git`</td><td>—</td><td>`str`</td><td>Run a git command in GIT_ROOT.</td></tr>
+<tr><td>`git_pull`</td><td>—</td><td>`None`</td><td>Pull latest remote changes before detecting local diffs.</td></tr>
+<tr><td>`_to_vault_relative`</td><td>`git_path: str`</td><td>`str</td><td>None`</td><td>Convert a git-root-relative path to a vault-relative path.</td></tr>
+<tr><td>`detect_git_changes`</td><td>—</td><td>`dict[str, list[str]]`</td><td>Run `git status --porcelain` in GIT_ROOT and return vault-relative .md</td></tr>
+<tr><td>`commit_and_push`</td><td>`summary: str`</td><td>`None`</td><td>Stage vault changes, commit with a sync message, and push.</td></tr>
+<tr><td>`_infer_tipo`</td><td>`file_path: Path`</td><td>`str`</td><td>Infer tipo from frontmatter or file path.</td></tr>
+<tr><td>`get_or_create_note_id`</td><td>`vault_file: str`, `file_path: Path`, `sync_inbox_id: int`</td><td>`int`</td><td>Return the notes.id for a vault file, creating a synthetic row if needed.</td></tr>
+<tr><td>`embed_file`</td><td>`vault_file: str`, `note_id: int`</td><td>`int`</td><td>Chunk and embed a vault .md file. Returns the number of chunks embedded.</td></tr>
+<tr><td>`remove_file`</td><td>`vault_file: str`</td><td>`None`</td><td>Remove all chunks for a deleted vault file from ChromaDB + SQLite,</td></tr>
+<tr><td>`reset_chroma`</td><td>`dry_run: bool` = `False`</td><td>`None`</td><td>Delete the pkm_chunks ChromaDB collection and clear the SQLite chunks table.</td></tr>
+<tr><td>`initial_import`</td><td>`dry_run: bool` = `False`</td><td>`None`</td><td>Bulk-embed all vault .md files that have no chunks in ChromaDB yet.</td></tr>
+<tr><td>`sync`</td><td>`dry_run: bool` = `False`</td><td>`int`</td><td>Pull, detect git changes, update Chroma+SQLite, commit+push.</td></tr>
+<tr><td>`embed_pending`</td><td>`dry_run: bool` = `False`</td><td>`None`</td><td>Embed notes that have been approved (vault_path set) but not yet chunked.</td></tr>
+<tr><td>`main`</td><td>—</td><td>`None`</td><td>—</td></tr>
+</tbody></table>
+<br>
+<br>
+    </div>
+    <script>
+        mermaid.initialize({ startOnLoad: true, theme: 'default', securityLevel: 'loose' });
+    </script>
+</body>
+</html>
